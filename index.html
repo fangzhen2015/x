@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>数学特攻队 - 有理数大作战</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: linear-gradient(180deg, #87CEEB 0%, #E0F7FA 100%); min-height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        #game-container { position: relative; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        canvas { border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .hud { position: absolute; top: 10px; left: 10px; display: flex; gap: 20px; }
+        .heart { width: 30px; height: 30px; background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23e74c3c"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>') no-repeat center; background-size: contain; }
+        .heart.empty { filter: grayscale(100%); opacity: 0.3; }
+        .score, .level, .combo { color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); font-size: 20px; font-weight: bold; }
+        .next-question-timer { position: absolute; top: 10px; right: 20px; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); font-size: 18px; font-weight: bold; padding: 5px 10px; background: rgba(0,0,0,0.5); border-radius: 10px; }
+        
+        .menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.95); padding: 40px; border-radius: 20px; text-align: center; pointer-events: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .menu h1 { font-size: 36px; color: #e74c3c; margin-bottom: 10px; text-shadow: 2px 2px 0 #fff; }
+        .menu h2 { font-size: 20px; color: #3498db; margin-bottom: 30px; }
+        .btn { display: block; width: 200px; padding: 15px; margin: 10px auto; font-size: 18px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; }
+        .btn-primary:hover { transform: scale(1.05); box-shadow: 0 5px 20px rgba(231,76,60,0.4); }
+        .btn-secondary { background: linear-gradient(135deg, #3498db, #2980b9); color: white; }
+        .btn-secondary:hover { transform: scale(1.05); box-shadow: 0 5px 20px rgba(52,152,219,0.4); }
+        .btn-success { background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; }
+        .btn-warning { background: linear-gradient(135deg, #f39c12, #e67e22); color: white; }
+        
+        .quiz-popup { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.9); padding: 30px; border-radius: 20px; text-align: center; pointer-events: auto; z-index: 100; min-width: 380px; border: 4px solid #8B4513; box-shadow: 0 0 20px rgba(139,69,19,0.5); }
+        .quiz-card { background: linear-gradient(180deg, #f5f5dc 0%, #fffacd 100%); border-radius: 15px; padding: 25px; border: 2px solid #8B4513; }
+        .quiz-card h3 { color: #2c3e50; margin-bottom: 15px; font-size: 18px; font-weight: bold; }
+        .quiz-card .question { font-size: 22px; font-weight: bold; color: #34495e; margin-bottom: 20px; }
+        .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+        .quiz-option { padding: 15px; border: 3px solid #8B4513; border-radius: 10px; cursor: pointer; font-size: 16px; transition: all 0.2s; background: #fff; font-weight: bold; }
+        .quiz-option:hover { border-color: #3498db; background: #ecf0f1; transform: scale(1.02); }
+        .quiz-option.selected { border-color: #3498db; background: #3498db; color: white; }
+        .quiz-option.disabled { opacity: 0.7; }
+        .quiz-option.disabled:hover { transform: none; }
+        .quiz-option.correct { border-color: #2ecc71; background: #d5f5e3; color: #1e8449; }
+        .quiz-option.wrong { border-color: #e74c3c; background: #fadbd8; color: #c0392b; }
+        .quiz-feedback { margin-top: 20px; font-size: 24px; font-weight: bold; transition: all 0.3s; }
+        .quiz-feedback.correct { color: #2ecc71; animation: correctPulse 0.5s ease-out; }
+        .quiz-feedback.wrong { color: #e74c3c; animation: shake 0.5s ease-out; }
+        @keyframes correctPulse { 0% { transform: scale(0.5); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .timer-bar-container { width: 100%; height: 30px; background: #2c3e50; border-radius: 15px; margin-bottom: 15px; overflow: hidden; border: 2px solid #8B4513; }
+        .timer-bar { height: 100%; background: linear-gradient(90deg, #2ecc71, #27ae60); transition: width 1s linear, background 0.5s; }
+        .timer-bar.warning { background: linear-gradient(90deg, #f39c12, #e67e22); }
+        .timer-bar.danger { background: linear-gradient(90deg, #e74c3c, #c0392b); animation: blink 0.3s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .timer-text { color: #fff; font-size: 24px; font-weight: bold; position: absolute; right: 10px; top: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        
+        .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.95); padding: 30px; border-radius: 20px; pointer-events: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 90%; max-height: 80%; overflow-y: auto; }
+        .modal h2 { color: #2c3e50; margin-bottom: 20px; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer; color: #7f8c8d; }
+        .close-btn:hover { color: #e74c3c; }
+        
+        .knowledge-tree { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .chapter-card { background: white; border-radius: 15px; padding: 20px; cursor: pointer; border: 3px solid transparent; transition: all 0.3s; }
+        .chapter-card:hover { border-color: #3498db; transform: translateY(-5px); }
+        .chapter-card.locked { opacity: 0.5; cursor: not-allowed; }
+        .chapter-card.locked:hover { transform: none; }
+        .chapter-card .icon { font-size: 40px; margin-bottom: 10px; }
+        .chapter-card .name { font-size: 18px; font-weight: bold; color: #2c3e50; }
+        
+        .study-panel { display: flex; gap: 20px; }
+        .study-panel .sidebar { width: 200px; flex-shrink: 0; }
+        .study-panel .sidebar .topic { padding: 10px; border-radius: 8px; cursor: pointer; margin-bottom: 5px; background: #ecf0f1; }
+        .study-panel .sidebar .topic.active { background: #3498db; color: white; }
+        .study-panel .content { flex: 1; background: #ecf0f1; padding: 20px; border-radius: 10px; }
+        .study-panel .content h3 { color: #2c3e50; margin-bottom: 15px; }
+        .study-panel .content p { margin-bottom: 10px; line-height: 1.6; }
+        .study-panel .content .example { background: white; padding: 15px; border-radius: 8px; margin: 15px 0; font-family: monospace; }
+        
+        .errors-list { max-height: 400px; overflow-y: auto; }
+        .error-item { background: #ffebee; border-left: 5px solid #e74c3c; padding: 15px; margin-bottom: 10px; border-radius: 0 8px 8px 0; }
+        .error-item .question { font-weight: bold; margin-bottom: 5px; }
+        .error-item .info { font-size: 12px; color: #7f8c8d; margin-bottom: 5px; }
+        
+        .chapter-filter { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .chapter-filter button { padding: 8px 15px; border: 1px solid #bdc3c7; border-radius: 20px; cursor: pointer; background: white; }
+        .chapter-filter button.active { background: #3498db; color: white; border-color: #3498db; }
+        
+        .variation-btn { margin-top: 10px; padding: 8px 15px; background: #f39c12; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .variation-btn:hover { background: #e67e22; }
+        
+        .mobile-controls { display: none; position: absolute; bottom: 20px; left: 0; right: 0; justify-content: space-between; padding: 0 20px; }
+        .mobile-controls .control-group { display: flex; gap: 10px; }
+        .mobile-btn { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.8); border: none; font-size: 24px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .mobile-btn:active { background: rgba(255,255,255,1); transform: scale(0.95); }
+        
+        .result-panel { text-align: center; }
+        .result-panel .stars { font-size: 48px; margin: 20px 0; }
+        .result-panel .stats { margin: 20px 0; }
+        .result-panel .stat-item { margin: 10px 0; font-size: 18px; }
+        
+        @media (max-width: 600px) {
+            .mobile-controls { display: flex; }
+            .menu h1 { font-size: 24px; }
+            .btn { width: 150px; font-size: 16px; padding: 12px; }
+            .quiz-popup { min-width: 280px; padding: 20px; }
+            .quiz-card .question { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-layer">
+            <div class="hud">
+                <div id="hearts"></div>
+                <div class="score">分数: <span id="scoreVal">0</span></div>
+                <div class="level">关卡: <span id="levelVal">1</span></div>
+                <div class="combo">连击: <span id="comboVal">0</span></div>
+            </div>
+            <div id="nextQuestionTimer" class="next-question-timer"></div>
+        </div>
+        
+        <div id="mainMenu" class="menu">
+            <h1>🔫 数学特攻队</h1>
+            <h2>📐 有理数大作战</h2>
+            <button class="btn btn-primary" onclick="startGame()">开始游戏</button>
+            <button class="btn btn-secondary" onclick="showKnowledgeTree()">学习模块</button>
+            <button class="btn btn-success" onclick="showPractice()">练习模块</button>
+            <button class="btn btn-warning" onclick="showErrors()">错题本</button>
+        </div>
+        
+        <div id="quizPopup" class="quiz-popup" style="display: none;">
+            <div class="timer-bar-container">
+                <div class="timer-bar" id="timerBar"></div>
+                <div class="timer-text" id="timerText">10</div>
+            </div>
+            <div class="quiz-card">
+                <h3 id="quizTitle">第1章 有理数</h3>
+                <div class="question" id="quizQuestion"></div>
+                <div class="quiz-options" id="quizOptions"></div>
+                <div class="quiz-feedback" id="quizFeedback"></div>
+            </div>
+        </div>
+        
+        <div id="modal" class="modal" style="display: none;">
+            <span class="close-btn" onclick="closeModal()">×</span>
+            <div id="modalContent"></div>
+        </div>
+        
+        <div class="mobile-controls">
+            <div class="control-group">
+                <button class="mobile-btn" ontouchstart="pressKey('ArrowLeft')" ontouchend="releaseKey('ArrowLeft')">←</button>
+                <button class="mobile-btn" ontouchstart="pressKey('ArrowRight')" ontouchend="releaseKey('ArrowRight')">→</button>
+            </div>
+            <div class="control-group">
+                <button class="mobile-btn" ontouchstart="pressKey(' ')">&uarr;</button>
+                <button class="mobile-btn" ontouchstart="pressKey('z')">🔫</button>
+            </div>
+        </div>
+        
+        <div id="gameOver" class="modal" style="display: none;">
+            <h2>游戏结束</h2>
+            <div class="result-panel">
+                <div class="stars" id="resultStars"></div>
+                <div class="stats">
+                    <div class="stat-item">总分: <span id="resultScore">0</span></div>
+                    <div class="stat-item">正确率: <span id="resultAccuracy">0%</span></div>
+                    <div class="stat-item">通关关卡: <span id="resultLevel">0</span></div>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="resetGame()">重新开始</button>
+            <button class="btn btn-secondary" onclick="backToMenu()">返回主菜单</button>
+        </div>
+        
+        <div id="levelComplete" class="modal" style="display: none;">
+            <h2>🎉 关卡完成!</h2>
+            <div class="result-panel">
+                <div class="stars" id="levelStars"></div>
+                <div class="stats">
+                    <div class="stat-item">本关得分: <span id="levelScore">0</span></div>
+                    <div class="stat-item">正确率: <span id="levelAccuracy">0%</span></div>
+                    <div class="stat-item">连击最高: <span id="levelCombo">0</span></div>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="nextLevel()">下一关</button>
+            <button class="btn btn-secondary" onclick="backToMenu()">返回主菜单</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let canvasWidth = 800;
+        let canvasHeight = 500;
+        
+        function resizeCanvas() {
+            canvasWidth = Math.min(window.innerWidth - 40, 900);
+            canvasHeight = Math.min(window.innerHeight - 100, 600);
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        const gameState = {
+            menu: true,
+            playing: false,
+            paused: false,
+            quiz: false,
+            levelComplete: false,
+            gameOver: false,
+            currentLevel: 1,
+            score: 0,
+            lives: 5,
+            combo: 0,
+            maxCombo: 0,
+            questionsAnswered: 0,
+            questionsCorrect: 0,
+            currentEnemy: null,
+            currentQuestion: null,
+            answeredQuestions: [],
+            difficultyMultiplier: 1,
+            timer: 10,
+            timerInterval: null,
+            nextQuestionTimer: 0,
+            nextQuestionWaiting: false
+        };
+        
+        const keys = {};
+        
+        class Player {
+            constructor() {
+                this.width = 40;
+                this.height = 60;
+                this.x = 100;
+                this.y = canvasHeight - this.height - 50;
+                this.velocityX = 0;
+                this.velocityY = 0;
+                this.speed = 5;
+                this.jumpForce = 15;
+                this.gravity = 0.8;
+                this.isGrounded = false;
+                this.facingRight = true;
+                this.color = '#3498db';
+                this.gunOffset = this.facingRight ? 30 : -30;
+            }
+            
+            update() {
+                this.velocityX = 0;
+                
+                if (keys['ArrowLeft'] || keys['a'] || keys['A']) {
+                    this.velocityX = -this.speed;
+                    this.facingRight = false;
+                }
+                if (keys['ArrowRight'] || keys['d'] || keys['D']) {
+                    this.velocityX = this.speed;
+                    this.facingRight = true;
+                }
+                
+                this.x += this.velocityX;
+                
+                if (this.x < 0) this.x = 0;
+                if (this.x > canvasWidth - this.width) this.x = canvasWidth - this.width;
+                
+                this.velocityY += this.gravity;
+                this.y += this.velocityY;
+                
+                if (this.y >= canvasHeight - this.height - 50) {
+                    this.y = canvasHeight - this.height - 50;
+                    this.velocityY = 0;
+                    this.isGrounded = true;
+                } else {
+                    this.isGrounded = false;
+                }
+                
+                this.gunOffset = this.facingRight ? 30 : -30;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.width/2, this.y + this.height/2);
+                
+                if (!this.facingRight) ctx.scale(-1, 1);
+                
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.width/2, -this.height/2, this.width, this.height);
+                
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(-this.width/2 + 5, -this.height/2 + 10, this.width - 10, 20);
+                
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(0, -10, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(10, -5, 30, 6);
+                
+                ctx.restore();
+            }
+            
+            jump() {
+                if (this.isGrounded) {
+                    this.velocityY = -this.jumpForce;
+                }
+            }
+            
+            shoot() {
+                bullets.push(new Bullet(this.x + this.width/2 + this.gunOffset, this.y + this.height/2, this.facingRight));
+            }
+        }
+        
+        class Bullet {
+            constructor(x, y, facingRight) {
+                this.width = 10;
+                this.height = 4;
+                this.x = x;
+                this.y = y;
+                this.speed = 12;
+                this.direction = facingRight ? 1 : -1;
+                this.active = true;
+                this.trail = [];
+            }
+            
+            update() {
+                this.trail.push({x: this.x, y: this.y});
+                if (this.trail.length > 8) this.trail.shift();
+                
+                this.x += this.speed * this.direction;
+                
+                if (this.x < 0 || this.x > canvasWidth) {
+                    this.active = false;
+                }
+            }
+            
+            draw() {
+                this.trail.forEach((pos, i) => {
+                    ctx.fillStyle = `rgba(255, 200, 0, ${i/8})`;
+                    ctx.fillRect(pos.x, pos.y, 6, 3);
+                });
+                
+                ctx.fillStyle = '#ffc800';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                ctx.fillStyle = '#ff6b00';
+                ctx.fillRect(this.x + (this.direction > 0 ? 0 : 6), this.y, 4, 4);
+            }
+        }
+        
+        class Enemy {
+            constructor(type, x) {
+                this.type = type;
+                this.x = x;
+                this.y = canvasHeight - 60 - 50;
+                this.width = type === 'boss' ? 80 : 40;
+                this.height = type === 'boss' ? 100 : 60;
+                this.speed = type === 'boss' ? 1.5 : (2 + gameState.difficultyMultiplier * 0.5);
+                this.health = type === 'boss' ? 3 : 1;
+                this.active = true;
+                this.shootTimer = 0;
+                
+                if (type === 'red') {
+                    this.color = '#e74c3c';
+                    this.points = 10;
+                    this.damage = 1;
+                } else if (type === 'blue') {
+                    this.color = '#3498db';
+                    this.points = 30;
+                    this.damage = 2;
+                } else {
+                    this.color = '#f39c12';
+                    this.points = 50;
+                    this.damage = 3;
+                }
+            }
+            
+            update() {
+                this.x -= this.speed;
+                
+                if (this.x < -this.width) {
+                    this.active = false;
+                    gameState.lives -= this.damage;
+                    gameState.combo = 0;
+                    updateHearts();
+                    if (gameState.lives <= 0) {
+                        endGame();
+                    }
+                }
+                
+                this.shootTimer++;
+                if (this.shootTimer > 120 && Math.random() < 0.02) {
+                    enemyBullets.push(new EnemyBullet(this.x, this.y + this.height/2));
+                    this.shootTimer = 0;
+                }
+            }
+            
+            draw() {
+                ctx.fillStyle = this.color;
+                
+                if (this.type === 'boss') {
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.fillStyle = '#e67e22';
+                    ctx.fillRect(this.x + 10, this.y + 10, 60, 60);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '24px Arial';
+                    ctx.fillText('BOSS', this.x + 15, this.y + 55);
+                } else {
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.fillStyle = '#2c3e50';
+                    ctx.fillRect(this.x + 5, this.y + 5, this.width - 10, 20);
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width/2, this.y + 20, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                if (this.type === 'blue') {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.fillText('★', this.x + this.width/2 - 6, this.y + 35);
+                }
+            }
+            
+            hit() {
+                this.health--;
+                if (this.health <= 0) {
+                    this.active = false;
+                    explosions.push(new Explosion(this.x + this.width/2, this.y + this.height/2));
+                    floatingTexts.push(new FloatingText(this.x + this.width/2, this.y, `+${this.points}`, '#ffc800'));
+                    gameState.score += this.points;
+                    gameState.combo++;
+                    gameState.maxCombo = Math.max(gameState.maxCombo, gameState.combo);
+                    updateHUD();
+                    
+                    if (gameState.combo % 5 === 0 && gameState.difficultyMultiplier < 3) {
+                        gameState.difficultyMultiplier += 0.3;
+                    }
+                }
+            }
+        }
+        
+        class EnemyBullet {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 8;
+                this.height = 8;
+                this.speed = 5;
+                this.active = true;
+            }
+            
+            update() {
+                this.x -= this.speed;
+                if (this.x < 0) this.active = false;
+            }
+            
+            draw() {
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        class Explosion {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.particles = [];
+                this.life = 30;
+                
+                for (let i = 0; i < 15; i++) {
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: (Math.random() - 0.5) * 8,
+                        life: 30,
+                        color: ['#ffc800', '#ff6b00', '#e74c3c', '#c0392b'][Math.floor(Math.random() * 4)]
+                    });
+                }
+            }
+            
+            update() {
+                this.life--;
+                this.particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life--;
+                });
+                this.particles = this.particles.filter(p => p.life > 0);
+            }
+            
+            draw() {
+                this.particles.forEach(p => {
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.life / 30;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+            }
+        }
+        
+        class FloatingText {
+            constructor(x, y, text, color) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.life = 40;
+                this.vy = -2;
+            }
+            
+            update() {
+                this.y += this.vy;
+                this.life--;
+            }
+            
+            draw() {
+                ctx.globalAlpha = this.life / 40;
+                ctx.fillStyle = this.color;
+                ctx.font = 'bold 20px Arial';
+                ctx.fillText(this.text, this.x - 20, this.y);
+                ctx.globalAlpha = 1;
+            }
+        }
+        
+        const player = new Player();
+        let bullets = [];
+        let enemies = [];
+        let enemyBullets = [];
+        let explosions = [];
+        let floatingTexts = [];
+        
+        let enemySpawnTimer = 0;
+        let bossSpawned = false;
+        
+        const questionBank = [
+            { id: 1, chapter: 1, type: 'choice', difficulty: 1, question: '-5的绝对值是多少？', options: ['5', '-5', '0', '10'], correct: 0, explanation: '绝对值表示一个数在数轴上到原点的距离，所以|-5|=5' },
+            { id: 2, chapter: 1, type: 'choice', difficulty: 1, question: '下列数中，属于有理数的是？', options: ['π', '0.5', '√2', '√3'], correct: 1, explanation: '有理数包括整数和分数，0.5是分数' },
+            { id: 3, chapter: 1, type: 'choice', difficulty: 1, question: '在数轴上，-3位于-2的哪一侧？', options: ['左侧', '右侧', '重合'], correct: 0, explanation: '数轴上左边的数小于右边的数，-3 < -2' },
+            { id: 4, chapter: 1, type: 'choice', difficulty: 2, question: '若|a|=5，则a的值为？', options: ['5', '-5', '5或-5', '0'], correct: 2, explanation: '绝对值等于5的数有两个：5和-5' },
+            { id: 5, chapter: 1, type: 'choice', difficulty: 2, question: '比较大小：-2与-3', options: ['-2 > -3', '-2 < -3', '-2 = -3', '无法比较'], correct: 0, explanation: '两个负数比较，绝对值大的反而小，|-2|=2 < |-3|=3' },
+            { id: 6, chapter: 1, type: 'choice', difficulty: 2, question: '下列说法正确的是？', options: ['正数和负数统称有理数', '0是最小的有理数', '0既不是正数也不是负数', '所有小数都是有理数'], correct: 2, explanation: '0是有理数，但既不是正数也不是负数' },
+            { id: 7, chapter: 1, type: 'fill', difficulty: 1, question: '3的相反数是______', options: ['-3'], correct: 0, explanation: '只有符号不同的两个数互为相反数' },
+            { id: 8, chapter: 1, type: 'fill', difficulty: 2, question: '|-7| + |3| = ______', options: ['10'], correct: 0, explanation: '|-7|=7，|3|=3，7+3=10' },
+            { id: 9, chapter: 1, type: 'fill', difficulty: 2, question: '如果a > 0，那么-a ______ 0（填>、<或=）', options: ['<'], correct: 0, explanation: '正数的相反数是负数，负数小于0' },
+            { id: 10, chapter: 1, type: 'judge', difficulty: 1, question: '所有的整数都是有理数。', options: ['正确', '错误'], correct: 0, explanation: '整数是有理数的一部分' },
+            { id: 11, chapter: 1, type: 'judge', difficulty: 2, question: '两个数的绝对值相等，则这两个数一定相等。', options: ['正确', '错误'], correct: 1, explanation: '绝对值相等的两个数可能互为相反数，如5和-5' },
+            
+            { id: 12, chapter: 2, type: 'choice', difficulty: 1, question: '(-3) + 5 = ?', options: ['2', '-2', '8', '-8'], correct: 0, explanation: '异号两数相加，取绝对值较大的符号，并用较大绝对值减去较小绝对值' },
+            { id: 13, chapter: 2, type: 'choice', difficulty: 1, question: '(-4) - (-2) = ?', options: ['-2', '2', '-6', '6'], correct: 0, explanation: '减去一个负数等于加上它的相反数，-4 + 2 = -2' },
+            { id: 14, chapter: 2, type: 'choice', difficulty: 1, question: '(-2) × (-3) = ?', options: ['6', '-6', '5', '-5'], correct: 0, explanation: '两数相乘，同号得正，异号得负' },
+            { id: 15, chapter: 2, type: 'choice', difficulty: 2, question: '(-6) ÷ (-3) = ?', options: ['2', '-2', '18', '-18'], correct: 0, explanation: '两数相除，同号得正，异号得负' },
+            { id: 16, chapter: 2, type: 'choice', difficulty: 2, question: '2³ = ?', options: ['8', '6', '9', '5'], correct: 0, explanation: '2³ = 2 × 2 × 2 = 8' },
+            { id: 17, chapter: 2, type: 'choice', difficulty: 2, question: '(-2)⁴ = ?', options: ['16', '-16', '8', '-8'], correct: 0, explanation: '负数的偶次幂是正数，(-2)⁴ = 16' },
+            { id: 18, chapter: 2, type: 'choice', difficulty: 3, question: '(-1)²⁰²⁴ = ?', options: ['1', '-1', '2024', '-2024'], correct: 0, explanation: '负数的偶次幂是正数' },
+            { id: 19, chapter: 2, type: 'choice', difficulty: 3, question: '1000000用科学记数法表示为？', options: ['1×10⁶', '1×10⁵', '10×10⁵', '1×10⁷'], correct: 0, explanation: '科学记数法a×10ⁿ，1≤a<10' },
+            { id: 20, chapter: 2, type: 'choice', difficulty: 3, question: '计算：3 + 4 × 2 = ?', options: ['11', '14', '10', '7'], correct: 0, explanation: '先乘除后加减，3 + 8 = 11' },
+            { id: 21, chapter: 2, type: 'fill', difficulty: 1, question: '(-5) + (-3) = ______', options: ['-8'], correct: 0, explanation: '同号两数相加，取相同符号，绝对值相加' },
+            { id: 22, chapter: 2, type: 'fill', difficulty: 2, question: '8 - 15 = ______', options: ['-7'], correct: 0, explanation: '8 - 15 = 8 + (-15) = -7' },
+            { id: 23, chapter: 2, type: 'fill', difficulty: 2, question: '(-3)² = ______', options: ['9'], correct: 0, explanation: '(-3)² = (-3) × (-3) = 9' },
+            { id: 24, chapter: 2, type: 'fill', difficulty: 3, question: '计算：(-2)³ + 4 = ______', options: ['-4'], correct: 0, explanation: '(-2)³ = -8，-8 + 4 = -4' },
+            { id: 25, chapter: 2, type: 'judge', difficulty: 1, question: '减去一个数等于加上这个数的相反数。', options: ['正确', '错误'], correct: 0, explanation: '这是有理数减法法则' },
+            { id: 26, chapter: 2, type: 'judge', difficulty: 2, question: '任何数的平方都是正数。', options: ['正确', '错误'], correct: 1, explanation: '0的平方是0，不是正数' },
+            
+            { id: 27, chapter: 3, type: 'choice', difficulty: 1, question: '用代数式表示"a与b的和"', options: ['a + b', 'ab', 'a - b', 'a/b'], correct: 0, explanation: '和表示加法运算' },
+            { id: 28, chapter: 3, type: 'choice', difficulty: 1, question: '当x=2时，代数式2x+3的值为？', options: ['7', '5', '4', '6'], correct: 0, explanation: '2×2+3=7' },
+            { id: 29, chapter: 3, type: 'choice', difficulty: 2, question: '如果xy=k（k为常数），则x与y的关系是？', options: ['反比例', '正比例', '一次函数', '二次函数'], correct: 0, explanation: 'xy=k表示x与y成反比例关系' },
+            { id: 30, chapter: 3, type: 'choice', difficulty: 2, question: '用代数式表示"a的平方与b的2倍的差"', options: ['a² - 2b', '2(a - b)', 'a - 2b²', '(a - 2b)²'], correct: 0, explanation: 'a的平方是a²，b的2倍是2b，差是a² - 2b' },
+            { id: 31, chapter: 3, type: 'choice', difficulty: 3, question: '当a=3，b=-1时，代数式a² - 2ab的值为？', options: ['15', '3', '9', '21'], correct: 0, explanation: '3² - 2×3×(-1) = 9 + 6 = 15' },
+            { id: 32, chapter: 3, type: 'fill', difficulty: 1, question: '用代数式表示"比x大5的数"：______', options: ['x+5'], correct: 0, explanation: '比x大5就是x加5' },
+            { id: 33, chapter: 3, type: 'fill', difficulty: 2, question: '当x=-2时，代数式3x - 5的值为______', options: ['-11'], correct: 0, explanation: '3×(-2) - 5 = -6 - 5 = -11' },
+            { id: 34, chapter: 3, type: 'fill', difficulty: 3, question: '已知y与x成反比例，且x=2时y=3，则k=______', options: ['6'], correct: 0, explanation: 'k=xy=2×3=6' },
+            { id: 35, chapter: 3, type: 'judge', difficulty: 1, question: '单独的一个数字也是代数式。', options: ['正确', '错误'], correct: 0, explanation: '单独的数或字母都是代数式' },
+            { id: 36, chapter: 3, type: 'judge', difficulty: 2, question: '代数式2x + 1的值随x的增大而减小。', options: ['正确', '错误'], correct: 1, explanation: 'x的系数是正数，所以随x增大而增大' },
+            
+            { id: 37, chapter: 4, type: 'choice', difficulty: 1, question: '单项式-3x²y的系数是？', options: ['-3', '3', '2', '1'], correct: 0, explanation: '单项式的系数是数字因数' },
+            { id: 38, chapter: 4, type: 'choice', difficulty: 1, question: '多项式2x² - 3x + 1的次数是？', options: ['2', '3', '1', '6'], correct: 0, explanation: '多项式的次数是最高次项的次数' },
+            { id: 39, chapter: 4, type: 'choice', difficulty: 2, question: '下列各组是同类项的是？', options: ['3x²y与-2x²y', '2x与2y', '3xy与3x²y', '5与x'], correct: 0, explanation: '同类项要求所含字母相同，相同字母的指数也相同' },
+            { id: 40, chapter: 4, type: 'choice', difficulty: 2, question: '化简：3x + 2x = ?', options: ['5x', '6x', '5x²', '6x²'], correct: 0, explanation: '合并同类项，系数相加，字母不变' },
+            { id: 41, chapter: 4, type: 'choice', difficulty: 2, question: '去括号：-(a - b) = ?', options: ['-a + b', '-a - b', 'a - b', 'a + b'], correct: 0, explanation: '括号前是负号，去括号后各项变号' },
+            { id: 42, chapter: 4, type: 'choice', difficulty: 3, question: '化简：2(x - 1) - 3(2x + 1) = ?', options: ['-4x - 5', '4x + 5', '-4x + 1', '4x - 1'], correct: 0, explanation: '2x - 2 - 6x - 3 = -4x - 5' },
+            { id: 43, chapter: 4, type: 'fill', difficulty: 1, question: '单项式5ab的次数是______', options: ['2'], correct: 0, explanation: 'a的次数是1，b的次数是1，1+1=2' },
+            { id: 44, chapter: 4, type: 'fill', difficulty: 2, question: '合并同类项：5xy - 3xy = ______', options: ['2xy'], correct: 0, explanation: '系数相减：5-3=2' },
+            { id: 45, chapter: 4, type: 'fill', difficulty: 3, question: '化简：(3x² - 2x) - (x² + 5x) = ______', options: ['2x²-7x'], correct: 0, explanation: '3x² - 2x - x² - 5x = 2x² - 7x' },
+            { id: 46, chapter: 4, type: 'judge', difficulty: 1, question: '所有常数项都是同类项。', options: ['正确', '错误'], correct: 0, explanation: '常数项都是同类项' },
+            { id: 47, chapter: 4, type: 'judge', difficulty: 2, question: '多项式的次数是各项次数的和。', options: ['正确', '错误'], correct: 1, explanation: '多项式的次数是最高次项的次数' },
+            
+            { id: 48, chapter: 5, type: 'choice', difficulty: 1, question: '下列方程是一元一次方程的是？', options: ['2x + 3 = 7', 'x² + 1 = 0', '2x + 3y = 5', 'x/2 + 1 = 0'], correct: 0, explanation: '只含有一个未知数，未知数的次数是1' },
+            { id: 49, chapter: 5, type: 'choice', difficulty: 1, question: '解方程2x = 6，x = ?', options: ['3', '12', '4', '1'], correct: 0, explanation: '两边同时除以2，x = 6 ÷ 2 = 3' },
+            { id: 50, chapter: 5, type: 'choice', difficulty: 2, question: '解方程2x + 3 = 7，x = ?', options: ['2', '5', '4', '3'], correct: 0, explanation: '2x = 7 - 3 = 4，x = 4 ÷ 2 = 2' },
+            { id: 51, chapter: 5, type: 'choice', difficulty: 2, question: '解方程3(x - 2) = 9，x = ?', options: ['5', '3', '6', '1'], correct: 0, explanation: 'x - 2 = 3，x = 3 + 2 = 5' },
+            { id: 52, chapter: 5, type: 'choice', difficulty: 3, question: '解方程(2x - 1)/3 = 5，x = ?', options: ['8', '7', '16', '6'], correct: 0, explanation: '2x - 1 = 15，2x = 16，x = 8' },
+            { id: 53, chapter: 5, type: 'choice', difficulty: 3, question: '解方程2(x + 1) - 3(x - 2) = 10，x = ?', options: ['-2', '2', '4', '-4'], correct: 0, explanation: '2x + 2 - 3x + 6 = 10，-x + 8 = 10，x = -2' },
+            { id: 54, chapter: 5, type: 'fill', difficulty: 1, question: '解方程x - 5 = 3，x = ______', options: ['8'], correct: 0, explanation: 'x = 3 + 5 = 8' },
+            { id: 55, chapter: 5, type: 'fill', difficulty: 2, question: '解方程4x - 7 = 9，x = ______', options: ['4'], correct: 0, explanation: '4x = 9 + 7 = 16，x = 4' },
+            { id: 56, chapter: 5, type: 'fill', difficulty: 3, question: '解方程2x + 5 = 3x - 1，x = ______', options: ['6'], correct: 0, explanation: '5 + 1 = 3x - 2x，x = 6' },
+            { id: 57, chapter: 5, type: 'judge', difficulty: 1, question: '等式两边同时加上同一个数，等式仍然成立。', options: ['正确', '错误'], correct: 0, explanation: '这是等式的性质1' },
+            { id: 58, chapter: 5, type: 'judge', difficulty: 2, question: '解方程时可以随意移项，不需要变号。', options: ['正确', '错误'], correct: 1, explanation: '移项要变号' },
+            
+            { id: 59, chapter: 6, type: 'choice', difficulty: 1, question: '正方体有几个面？', options: ['6', '4', '8', '12'], correct: 0, explanation: '正方体有6个面' },
+            { id: 60, chapter: 6, type: 'choice', difficulty: 1, question: '经过两点可以画几条直线？', options: ['1', '2', '无数', '3'], correct: 0, explanation: '两点确定一条直线' },
+            { id: 61, chapter: 6, type: 'choice', difficulty: 2, question: '下列说法正确的是？', options: ['两点之间线段最短', '两点之间直线最短', '两点之间射线最短', '两点之间曲线最短'], correct: 0, explanation: '这是线段公理' },
+            { id: 62, chapter: 6, type: 'choice', difficulty: 2, question: '如果点C是线段AB的中点，且AB=10cm，则AC=？', options: ['5cm', '10cm', '20cm', '15cm'], correct: 0, explanation: '中点把线段分成相等的两段' },
+            { id: 63, chapter: 6, type: 'choice', difficulty: 2, question: '一个角是30°，它的余角是多少度？', options: ['60°', '150°', '90°', '30°'], correct: 0, explanation: '互余的两个角和为90°，90°-30°=60°' },
+            { id: 64, chapter: 6, type: 'choice', difficulty: 3, question: '一个角是45°，它的补角是多少度？', options: ['135°', '45°', '90°', '225°'], correct: 0, explanation: '互补的两个角和为180°，180°-45°=135°' },
+            { id: 65, chapter: 6, type: 'fill', difficulty: 1, question: '1平角 = ______ 度', options: ['180'], correct: 0, explanation: '平角是180°' },
+            { id: 66, chapter: 6, type: 'fill', difficulty: 2, question: '1周角 = ______ 度', options: ['360'], correct: 0, explanation: '周角是360°' },
+            { id: 67, chapter: 6, type: 'fill', difficulty: 3, question: '30°30\' = ______ 度', options: ['30.5'], correct: 0, explanation: '30\' = 0.5°，所以30°30\' = 30.5°' },
+            { id: 68, chapter: 6, type: 'judge', difficulty: 1, question: '直线没有端点。', options: ['正确', '错误'], correct: 0, explanation: '直线可以向两边无限延伸，没有端点' },
+            { id: 69, chapter: 6, type: 'judge', difficulty: 2, question: '两个锐角的和一定是钝角。', options: ['正确', '错误'], correct: 1, explanation: '两个30°的锐角和是60°，还是锐角' },
+            
+            { id: 70, chapter: 1, type: 'choice', difficulty: 1, question: '下列各数中，最小的数是？', options: ['-5', '-3', '0', '2'], correct: 0, explanation: '负数小于0，0小于正数' },
+            { id: 71, chapter: 1, type: 'choice', difficulty: 2, question: '若a < 0，则|a| = ?', options: ['-a', 'a', '0', '1'], correct: 0, explanation: '负数的绝对值是它的相反数' },
+            { id: 72, chapter: 1, type: 'choice', difficulty: 2, question: '在-2，0，1，-3这四个数中，绝对值最大的是？', options: ['-3', '-2', '1', '0'], correct: 0, explanation: '|-3|=3最大' },
+            { id: 73, chapter: 1, type: 'fill', difficulty: 1, question: '-(-2) = ______', options: ['2'], correct: 0, explanation: '负负得正' },
+            { id: 74, chapter: 1, type: 'fill', difficulty: 2, question: '|π - 3| = ______（保留π）', options: ['π-3'], correct: 0, explanation: 'π > 3，所以π - 3是正数' },
+            
+            { id: 75, chapter: 2, type: 'choice', difficulty: 1, question: '0 × (-5) = ?', options: ['0', '-5', '5', '-1'], correct: 0, explanation: '任何数与0相乘都得0' },
+            { id: 76, chapter: 2, type: 'choice', difficulty: 2, question: '(-2) × 3 × (-4) = ?', options: ['24', '-24', '12', '-12'], correct: 0, explanation: '先算(-2)×3=-6，再算-6×(-4)=24' },
+            { id: 77, chapter: 2, type: 'choice', difficulty: 3, question: '(-1)²⁰²³ = ?', options: ['-1', '1', '2023', '-2023'], correct: 0, explanation: '负数的奇次幂是负数' },
+            { id: 78, chapter: 2, type: 'fill', difficulty: 1, question: '15 ÷ (-3) = ______', options: ['-5'], correct: 0, explanation: '异号相除得负' },
+            { id: 79, chapter: 2, type: 'fill', difficulty: 3, question: '计算：(-1) + (-1)² + (-1)³ = ______', options: ['-1'], correct: 0, explanation: '-1 + 1 + (-1) = -1' },
+            
+            { id: 80, chapter: 3, type: 'choice', difficulty: 1, question: '用代数式表示"x的3倍与2的差"', options: ['3x - 2', '3(x - 2)', '3x + 2', '2 - 3x'], correct: 0, explanation: 'x的3倍是3x，与2的差是3x - 2' },
+            { id: 81, chapter: 3, type: 'choice', difficulty: 2, question: '下列代数式中，是单项式的是？', options: ['5', 'x+y', '1/x', 'x+y+z'], correct: 0, explanation: '单独的数是单项式' },
+            { id: 82, chapter: 3, type: 'fill', difficulty: 2, question: '当a=-1时，代数式a² - 2a + 1的值为______', options: ['4'], correct: 0, explanation: '(-1)² - 2×(-1) + 1 = 1 + 2 + 1 = 4' },
+            
+            { id: 83, chapter: 4, type: 'choice', difficulty: 2, question: '化简：-(-a + b) = ?', options: ['a - b', '-a - b', 'a + b', '-a + b'], correct: 0, explanation: '负负得正，括号内各项变号' },
+            { id: 84, chapter: 4, type: 'choice', difficulty: 3, question: '化简：3a² - 2a + 4a² + 3a = ?', options: ['7a² + a', '7a² - a', 'a² + a', '7a² + 5a'], correct: 0, explanation: '3a² + 4a² = 7a²，-2a + 3a = a' },
+            { id: 85, chapter: 4, type: 'fill', difficulty: 2, question: '多项式x² + 2x - 1的常数项是______', options: ['-1'], correct: 0, explanation: '不含字母的项是常数项' },
+            
+            { id: 86, chapter: 5, type: 'choice', difficulty: 2, question: '解方程5 - 2x = 1，x = ?', options: ['2', '3', '1', '0'], correct: 0, explanation: '-2x = 1 - 5 = -4，x = 2' },
+            { id: 87, chapter: 5, type: 'choice', difficulty: 3, question: '解方程(x + 1)/2 = (2x - 1)/3，x = ?', options: ['5', '1', '3', '2'], correct: 0, explanation: '3(x+1)=2(2x-1)，3x+3=4x-2，x=5' },
+            { id: 88, chapter: 5, type: 'fill', difficulty: 2, question: '解方程3x + 5 = 2x + 8，x = ______', options: ['3'], correct: 0, explanation: '3x - 2x = 8 - 5，x = 3' },
+            
+            { id: 89, chapter: 6, type: 'choice', difficulty: 2, question: '如果两个角互为补角，其中一个角是60°，另一个角是？', options: ['120°', '30°', '90°', '60°'], correct: 0, explanation: '180°-60°=120°' },
+            { id: 90, chapter: 6, type: 'choice', difficulty: 3, question: '同角的余角______', options: ['相等', '互补', '互余', '不确定'], correct: 0, explanation: '同角的余角相等' },
+            { id: 91, chapter: 6, type: 'fill', difficulty: 2, question: '一个角的补角是它的3倍，则这个角是______度', options: ['45'], correct: 0, explanation: '设角为x，则180-x=3x，x=45' },
+            
+            { id: 92, chapter: 1, type: 'choice', difficulty: 3, question: '已知|x|=3，|y|=2，且x < y，则x + y = ?', options: ['-1或-5', '1或5', '-1', '1'], correct: 0, explanation: 'x=-3，y=2或-2，所以x+y=-1或-5' },
+            { id: 93, chapter: 1, type: 'judge', difficulty: 2, question: '若a > b，则|a| > |b|。', options: ['正确', '错误'], correct: 1, explanation: '例如1 > -2，但|1| < |-2|' },
+            
+            { id: 94, chapter: 2, type: 'choice', difficulty: 3, question: '计算：-1⁴ - (1 - 0.5) × (1/3) × (2 - (-3)²) = ?', options: ['-1/6', '1/6', '-5/6', '7/6'], correct: 1, explanation: '-1 - 0.5 × (1/3) × (2 - 9) = -1 - (1/6) × (-7) = -1 + 7/6 = 1/6' },
+            { id: 95, chapter: 2, type: 'judge', difficulty: 2, question: '(-2)³和-2³的结果相同。', options: ['正确', '错误'], correct: 0, explanation: '(-2)³=-8，-2³=-8' },
+            
+            { id: 96, chapter: 3, type: 'choice', difficulty: 3, question: '若代数式2x² + 3x + 1的值为6，则代数式4x² + 6x - 3的值为？', options: ['7', '13', '5', '17'], correct: 0, explanation: '2x²+3x=5，4x²+6x=10，10-3=7' },
+            
+            { id: 97, chapter: 4, type: 'choice', difficulty: 3, question: '已知A=2x² - 3x + 1，B=x² + 2x - 3，则A - B = ?', options: ['x² - 5x + 4', 'x² + 5x - 4', '3x² - x - 2', 'x² - x - 2'], correct: 0, explanation: '(2x²-3x+1)-(x²+2x-3)=x²-5x+4' },
+            
+            { id: 98, chapter: 5, type: 'choice', difficulty: 3, question: '某商店卖出两件衣服，每件60元，一件赚20%，一件亏20%，总体是？', options: ['亏5元', '赚5元', '不亏不赚', '亏10元'], correct: 0, explanation: '成本分别为50元和75元，总成本125元，卖120元，亏5元' },
+            { id: 99, chapter: 5, type: 'fill', difficulty: 3, question: '甲队有32人，乙队有28人，从甲队调______人到乙队后两队人数相等', options: ['2'], correct: 0, explanation: '设调x人，32-x=28+x，x=2' },
+            
+            { id: 100, chapter: 6, type: 'choice', difficulty: 3, question: '一个角的平分线把这个角分成两个角，这两个角的关系是？', options: ['相等', '互补', '互余', '和为90°'], correct: 0, explanation: '角平分线把角分成两个相等的角' },
+            
+            { id: 101, chapter: 1, type: 'choice', difficulty: 1, question: '下列各数中，互为相反数的是？', options: ['-5和5', '-5和-1/5', '5和1/5', '-5和5'], correct: 0, explanation: '只有符号不同的两个数互为相反数' },
+            { id: 102, chapter: 1, type: 'choice', difficulty: 2, question: '若a和b互为相反数，则a + b = ?', options: ['0', '1', '-1', '2'], correct: 0, explanation: '互为相反数的两个数和为0' },
+            { id: 103, chapter: 1, type: 'fill', difficulty: 1, question: '|-0.5| = ______', options: ['0.5'], correct: 0, explanation: '绝对值是非负数' },
+            
+            { id: 104, chapter: 2, type: 'choice', difficulty: 2, question: '(-2) ÷ (1/2) = ?', options: ['-4', '4', '-1', '1'], correct: 0, explanation: '除以一个数等于乘以它的倒数' },
+            { id: 105, chapter: 2, type: 'choice', difficulty: 3, question: '(-1/2)² × (-2)³ = ?', options: ['-2', '2', '-1/2', '1/2'], correct: 0, explanation: '(1/4) × (-8) = -2' },
+            { id: 106, chapter: 2, type: 'fill', difficulty: 2, question: '(-3) × (-4) ÷ (-2) = ______', options: ['-6'], correct: 0, explanation: '先乘后除，12 ÷ (-2) = -6' },
+            
+            { id: 107, chapter: 3, type: 'choice', difficulty: 1, question: '下列不是代数式的是？', options: ['x + 1 = 2', '2x', 'a + b', '3'], correct: 0, explanation: '含有等号的不是代数式' },
+            { id: 108, chapter: 3, type: 'fill', difficulty: 1, question: '用代数式表示"a的平方的2倍"：______', options: ['2a²'], correct: 0, explanation: 'a的平方是a²，2倍是2a²' },
+            
+            { id: 109, chapter: 4, type: 'choice', difficulty: 1, question: '下列是多项式的是？', options: ['x² + 2x - 1', '5', '2xy', '1/x'], correct: 0, explanation: '几个单项式的和是多项式' },
+            { id: 110, chapter: 4, type: 'fill', difficulty: 1, question: '单项式-xy的系数是______', options: ['-1'], correct: 0, explanation: '系数是-1' },
+            
+            { id: 111, chapter: 5, type: 'choice', difficulty: 1, question: '下列是方程的是？', options: ['x + 1 = 0', '2x + 3', 'x > 0', '3'], correct: 0, explanation: '含有未知数的等式是方程' },
+            { id: 112, chapter: 5, type: 'fill', difficulty: 1, question: '解方程x + 7 = 10，x = ______', options: ['3'], correct: 0, explanation: 'x = 10 - 7 = 3' },
+            
+            { id: 113, chapter: 6, type: 'choice', difficulty: 1, question: '下列是立体图形的是？', options: ['正方体', '三角形', '圆形', '长方形'], correct: 0, explanation: '正方体是立体图形' },
+            { id: 114, chapter: 6, type: 'fill', difficulty: 1, question: '线段有______个端点', options: ['2'], correct: 0, explanation: '线段有两个端点' },
+            
+            { id: 115, chapter: 1, type: 'choice', difficulty: 2, question: '比较大小：|-4|和|-5|', options: ['|-4| < |-5|', '|-4| > |-5|', '|-4| = |-5|', '无法比较'], correct: 0, explanation: '|-4|=4，|-5|=5，4<5' },
+            { id: 116, chapter: 1, type: 'judge', difficulty: 1, question: '0的相反数是0。', options: ['正确', '错误'], correct: 0, explanation: '0的相反数是它本身' },
+            { id: 117, chapter: 1, type: 'choice', difficulty: 3, question: '已知a < 0 < b，且|a| > |b|，则a + b的符号是？', options: ['负', '正', '零', '不确定'], correct: 0, explanation: '负数绝对值大，和为负' },
+            
+            { id: 118, chapter: 2, type: 'choice', difficulty: 1, question: '3 - (-5) = ?', options: ['8', '-8', '2', '-2'], correct: 0, explanation: '减去负数等于加上正数' },
+            { id: 119, chapter: 2, type: 'choice', difficulty: 2, question: '(-1) + 2 + (-3) + 4 = ?', options: ['2', '-2', '0', '4'], correct: 0, explanation: '(-1+2)+(-3+4)=1+1=2' },
+            { id: 120, chapter: 2, type: 'fill', difficulty: 1, question: '(-7) + 7 = ______', options: ['0'], correct: 0, explanation: '互为相反数的和为0' },
+            
+            { id: 121, chapter: 3, type: 'choice', difficulty: 2, question: '下列式子中，符合代数式书写规范的是？', options: ['2a', 'a×2', 'a÷2', 'a2'], correct: 0, explanation: '数字在前，字母在后，省略乘号' },
+            { id: 122, chapter: 3, type: 'judge', difficulty: 1, question: '代数式的值与字母的取值有关。', options: ['正确', '错误'], correct: 0, explanation: '不同的字母取值对应不同的代数式值' },
+            
+            { id: 123, chapter: 4, type: 'choice', difficulty: 2, question: '下列各组中不是同类项的是？', options: ['3x²和-2x²', '2xy和-3yx', '2x和2x²', '5和5'], correct: 2, explanation: 'x的次数不同' },
+            { id: 124, chapter: 4, type: 'judge', difficulty: 1, question: '合并同类项时，字母和字母的指数不变。', options: ['正确', '错误'], correct: 0, explanation: '只把系数相加' },
+            
+            { id: 125, chapter: 5, type: 'choice', difficulty: 2, question: '下列变形属于移项的是？', options: ['从x + 3 = 5得x = 5 - 3', '从2x = 6得x = 3', '从(x+1)/2=3得x+1=6', '从3=5得5=3'], correct: 0, explanation: '移项是把某项从一边移到另一边变号' },
+            { id: 126, chapter: 5, type: 'judge', difficulty: 1, question: '等式两边同时乘以同一个数，等式仍然成立。', options: ['正确', '错误'], correct: 0, explanation: '这是等式的性质2' },
+            
+            { id: 127, chapter: 6, type: 'choice', difficulty: 2, question: '从n边形的一个顶点出发，可以引几条对角线？', options: ['n-3', 'n-2', 'n-1', 'n'], correct: 0, explanation: '排除本身和两个相邻顶点' },
+            { id: 128, chapter: 6, type: 'judge', difficulty: 1, question: '射线只有一个端点。', options: ['正确', '错误'], correct: 0, explanation: '射线有一个端点，向一方无限延伸' },
+            
+            { id: 129, chapter: 1, type: 'choice', difficulty: 1, question: '下列说法正确的是？', options: ['正数都大于0', '负数都大于0', '0是正数', '0是负数'], correct: 0, explanation: '正数大于0，负数小于0' },
+            { id: 130, chapter: 1, type: 'fill', difficulty: 2, question: '数轴上表示-2和5的两点之间的距离是______', options: ['7'], correct: 0, explanation: '5 - (-2) = 7' },
+            
+            { id: 131, chapter: 2, type: 'choice', difficulty: 2, question: '(-3) × 2 - (-4) = ?', options: ['-2', '-10', '2', '10'], correct: 0, explanation: '-6 + 4 = -2' },
+            { id: 132, chapter: 2, type: 'fill', difficulty: 3, question: '(-2)² + (-2)³ = ______', options: ['-4'], correct: 0, explanation: '4 + (-8) = -4' },
+            
+            { id: 133, chapter: 3, type: 'choice', difficulty: 2, question: '当x=1时，代数式(x² - 1)/(x + 1)的值为？', options: ['0', '1', '不存在', '-1'], correct: 0, explanation: '(1-1)/(1+1)=0/2=0' },
+            { id: 134, chapter: 3, type: 'fill', difficulty: 2, question: '已知y=2x+1，当x=2时，y=______', options: ['5'], correct: 0, explanation: '2×2+1=5' },
+            
+            { id: 135, chapter: 4, type: 'choice', difficulty: 3, question: '化简：-2(3a - 2b) + 3(2a + b) = ?', options: ['7b', '-7b', '12a - b', '-12a + b'], correct: 0, explanation: '-6a + 4b + 6a + 3b = 7b' },
+            { id: 136, chapter: 4, type: 'fill', difficulty: 2, question: '3a + (-5a) = ______', options: ['-2a'], correct: 0, explanation: '3-5=-2' },
+            
+            { id: 137, chapter: 5, type: 'choice', difficulty: 3, question: '解方程：2x - 3(4 - 2x) = 4，x = ?', options: ['2', '3', '1', '4'], correct: 0, explanation: '2x - 12 + 6x = 4，8x = 16，x = 2' },
+            { id: 138, chapter: 5, type: 'fill', difficulty: 2, question: '解方程：(3x - 1)/2 = (4x + 2)/5，x = ______', options: ['9/7'], correct: 0, explanation: '5(3x-1)=2(4x+2)，15x-5=8x+4，7x=9，x=9/7' },
+            
+            { id: 139, chapter: 6, type: 'choice', difficulty: 2, question: '钟表上2点整时，时针和分针的夹角是？', options: ['60°', '90°', '120°', '30°'], correct: 0, explanation: '每小时夹角30°，2小时60°' },
+            { id: 140, chapter: 6, type: 'fill', difficulty: 2, question: '一个角是70°，它的补角是______度', options: ['110'], correct: 0, explanation: '180-70=110' },
+            
+            { id: 141, chapter: 1, type: 'choice', difficulty: 2, question: '下列各数：-3，0，2，|-5|，最小的是？', options: ['-3', '0', '2', '5'], correct: 0, explanation: '-3 < 0 < 2 < 5' },
+            { id: 142, chapter: 1, type: 'judge', difficulty: 2, question: '两个负数相加，和一定小于每个加数。', options: ['正确', '错误'], correct: 0, explanation: '两个负数相加，和更负' },
+            
+            { id: 143, chapter: 2, type: 'choice', difficulty: 3, question: '计算：(-1/3) × (-3) ÷ (-1/3) = ?', options: ['-3', '3', '-1', '1'], correct: 0, explanation: '1 ÷ (-1/3) = -3' },
+            { id: 144, chapter: 2, type: 'judge', difficulty: 2, question: '任何数的绝对值都不小于0。', options: ['正确', '错误'], correct: 0, explanation: '绝对值是非负数' },
+            
+            { id: 145, chapter: 3, type: 'choice', difficulty: 3, question: '若x² = 4，则x的值为？', options: ['2或-2', '2', '-2', '4'], correct: 0, explanation: '平方等于4的数有两个' },
+            { id: 146, chapter: 3, type: 'judge', difficulty: 2, question: '如果y与x成正比，则y = kx（k≠0）。', options: ['正确', '错误'], correct: 0, explanation: '正比例函数定义' },
+            
+            { id: 147, chapter: 4, type: 'choice', difficulty: 2, question: '多项式3x²y - 2xy² + 5的次数是？', options: ['3', '2', '4', '5'], correct: 0, explanation: '最高次项3x²y的次数是3' },
+            { id: 148, chapter: 4, type: 'judge', difficulty: 2, question: '去括号时，括号前的系数要乘括号内每一项。', options: ['正确', '错误'], correct: 0, explanation: '乘法分配律' },
+            
+            { id: 149, chapter: 5, type: 'choice', difficulty: 2, question: '某数的3倍加上5等于20，这个数是？', options: ['5', '15', '7', '10'], correct: 0, explanation: '设数为x，3x+5=20，x=5' },
+            { id: 150, chapter: 5, type: 'judge', difficulty: 2, question: '方程的解就是使方程左右两边相等的未知数的值。', options: ['正确', '错误'], correct: 0, explanation: '方程的解的定义' },
+            
+            { id: 151, chapter: 6, type: 'choice', difficulty: 3, question: '如果∠A和∠B互余，∠B和∠C互余，则∠A和∠C的关系是？', options: ['相等', '互补', '和为45°', '不确定'], correct: 0, explanation: '同角的余角相等' },
+            { id: 152, chapter: 6, type: 'judge', difficulty: 2, question: '正方体的展开图有6个正方形。', options: ['正确', '错误'], correct: 0, explanation: '正方体有6个面' },
+            
+            { id: 153, chapter: 1, type: 'choice', difficulty: 1, question: '|-3|的相反数是？', options: ['-3', '3', '1/3', '-1/3'], correct: 0, explanation: '|-3|=3，3的相反数是-3' },
+            { id: 154, chapter: 1, type: 'fill', difficulty: 1, question: '比较大小：0 ______ -1（填>、<或=）', options: ['>'], correct: 0, explanation: '0大于一切负数' },
+            
+            { id: 155, chapter: 2, type: 'choice', difficulty: 1, question: '(-4) × 0 × 5 = ?', options: ['0', '-20', '20', '40'], correct: 0, explanation: '任何数与0相乘都得0' },
+            { id: 156, chapter: 2, type: 'fill', difficulty: 1, question: '(-6) ÷ 2 = ______', options: ['-3'], correct: 0, explanation: '异号相除得负' },
+            
+            { id: 157, chapter: 3, type: 'choice', difficulty: 1, question: '用代数式表示"m的倒数"', options: ['1/m', 'm', '-m', 'm²'], correct: 0, explanation: '倒数就是1除以这个数' },
+            { id: 158, chapter: 3, type: 'fill', difficulty: 1, question: '当x=3时，代数式x² - 2x的值为______', options: ['3'], correct: 0, explanation: '9 - 6 = 3' },
+            
+            { id: 159, chapter: 4, type: 'choice', difficulty: 1, question: '单项式-4x的次数是？', options: ['1', '2', '4', '-4'], correct: 0, explanation: 'x的次数是1' },
+            { id: 160, chapter: 4, type: 'fill', difficulty: 1, question: '合并同类项：-6xy + 6xy = ______', options: ['0'], correct: 0, explanation: '系数互为相反数，和为0' },
+            
+            { id: 161, chapter: 5, type: 'choice', difficulty: 1, question: '解方程x/2 = 4，x = ?', options: ['8', '2', '6', '16'], correct: 0, explanation: 'x = 4 × 2 = 8' },
+            { id: 162, chapter: 5, type: 'fill', difficulty: 1, question: '解方程：5x = 0，x = ______', options: ['0'], correct: 0, explanation: '5×0=0' },
+            
+            { id: 163, chapter: 6, type: 'choice', difficulty: 1, question: '下列是平面图形的是？', options: ['三角形', '圆柱', '圆锥', '正方体'], correct: 0, explanation: '三角形是平面图形' },
+            { id: 164, chapter: 6, type: 'fill', difficulty: 1, question: '射线有______个端点', options: ['1'], correct: 0, explanation: '射线只有一个端点' },
+            
+            { id: 165, chapter: 1, type: 'choice', difficulty: 2, question: '若|a - 2| = 0，则a = ?', options: ['2', '-2', '0', '1'], correct: 0, explanation: '绝对值为0时，里面的数为0' },
+            { id: 166, chapter: 1, type: 'judge', difficulty: 1, question: '所有的正数都大于负数。', options: ['正确', '错误'], correct: 0, explanation: '正数>0>负数' },
+            
+            { id: 167, chapter: 2, type: 'choice', difficulty: 2, question: '(-2)² × (-2)³ = ?', options: ['-32', '32', '-16', '16'], correct: 0, explanation: '同底数幂相乘，指数相加，(-2)^5=-32' },
+            { id: 168, chapter: 2, type: 'judge', difficulty: 1, question: '两数相乘，积为正数，则这两个数同号。', options: ['正确', '错误'], correct: 0, explanation: '同号得正' },
+            
+            { id: 169, chapter: 3, type: 'choice', difficulty: 2, question: '下列关系中，是反比例关系的是？', options: ['路程一定，速度和时间', '速度一定，路程和时间', '时间一定，路程和速度', '距离一定，时间和路程'], correct: 0, explanation: '路程=速度×时间，路程一定时，速度和时间成反比' },
+            { id: 170, chapter: 3, type: 'judge', difficulty: 1, question: '代数式中可以含有运算符号。', options: ['正确', '错误'], correct: 0, explanation: '代数式由数和字母经运算符号连接而成' },
+            
+            { id: 171, chapter: 4, type: 'choice', difficulty: 2, question: '下列运算正确的是？', options: ['3a + 2a = 5a', '3a + 2b = 5ab', '3a - 2a = 1', '3a × 2a = 5a²'], correct: 0, explanation: '只有同类项才能合并' },
+            { id: 172, chapter: 4, type: 'judge', difficulty: 1, question: '单项式的次数是所有字母指数的和。', options: ['正确', '错误'], correct: 0, explanation: '单项式次数的定义' },
+            
+            { id: 173, chapter: 5, type: 'choice', difficulty: 2, question: '下列等式变形正确的是？', options: ['由x + 3 = 5得x = 5 - 3', '由2x = 6得x = 12', '由x/2 = 4得x = 2', '由x - 3 = 5得x = 5 - 3'], correct: 0, explanation: '移项要变号' },
+            { id: 174, chapter: 5, type: 'judge', difficulty: 1, question: '一元一次方程只含有一个未知数。', options: ['正确', '错误'], correct: 0, explanation: '一元一次方程的定义' },
+            
+            { id: 175, chapter: 6, type: 'choice', difficulty: 2, question: '下列说法错误的是？', options: ['直线比射线长', '射线比线段长', '线段可以度量', '两点确定一条直线'], correct: 0, explanation: '直线和射线都无限长，无法比较' },
+            { id: 176, chapter: 6, type: 'judge', difficulty: 1, question: '两点之间线段最短。', options: ['正确', '错误'], correct: 0, explanation: '线段公理' },
+            
+            { id: 177, chapter: 1, type: 'choice', difficulty: 3, question: '如果|a| = |b|，则下列说法正确的是？', options: ['a = b或a = -b', 'a = b', 'a = -b', '|a| + |b| = 0'], correct: 0, explanation: '绝对值相等的两个数相等或互为相反数' },
+            { id: 178, chapter: 1, type: 'fill', difficulty: 3, question: '已知|x|=2，|y|=3，且x > y，则x + y = ______', options: ['-1或-5'], correct: 0, explanation: 'x=2,y=-3或x=-2,y=-3' },
+            
+            { id: 179, chapter: 2, type: 'choice', difficulty: 3, question: '计算：-2² × (-1/2)² = ?', options: ['-1', '1', '-4', '4'], correct: 0, explanation: '-4 × 1/4 = -1' },
+            { id: 180, chapter: 2, type: 'fill', difficulty: 3, question: '(-1)²⁰²⁴ + (-1)²⁰²³ = ______', options: ['0'], correct: 0, explanation: '1 + (-1) = 0' },
+            
+            { id: 181, chapter: 3, type: 'choice', difficulty: 3, question: '若a² = b²，则下列式子一定成立的是？', options: ['|a| = |b|', 'a = b', 'a = -b', 'a + b = 0'], correct: 0, explanation: '平方相等则绝对值相等' },
+            { id: 182, chapter: 3, type: 'fill', difficulty: 3, question: '已知x + y = 5，xy = 6，则x² + y² = ______', options: ['13'], correct: 0, explanation: '(x+y)²=x²+2xy+y²，25=x²+y²+12' },
+            
+            { id: 183, chapter: 4, type: 'choice', difficulty: 3, question: '已知a - b = 3，则2(a - b) - 3(b - a) = ?', options: ['15', '-15', '3', '-3'], correct: 0, explanation: '2×3 - 3×(-3)=6+9=15' },
+            { id: 184, chapter: 4, type: 'fill', difficulty: 3, question: '化简：(x² - 2x + 1) - (x² + 2x - 1) = ______', options: ['-4x+2'], correct: 0, explanation: 'x²-2x+1-x²-2x+1=-4x+2' },
+            
+            { id: 185, chapter: 5, type: 'choice', difficulty: 3, question: '某班有学生45人，男生比女生多5人，则男生有多少人？', options: ['25', '20', '30', '35'], correct: 0, explanation: '设女生x人，男生x+5，x+x+5=45，x=20，男生25' },
+            { id: 186, chapter: 5, type: 'fill', difficulty: 3, question: '一项工程，甲单独做10天完成，乙单独做15天完成，两人合作______天完成', options: ['6'], correct: 0, explanation: '1/(1/10+1/15)=1/(1/6)=6' },
+            
+            { id: 187, chapter: 6, type: 'choice', difficulty: 3, question: '一个角的余角比它的补角的1/3还少20°，则这个角是？', options: ['75°', '60°', '45°', '30°'], correct: 0, explanation: '设角为x，90-x=(180-x)/3-20，x=75' },
+            { id: 188, chapter: 6, type: 'fill', difficulty: 3, question: '1° = ______ 秒', options: ['3600'], correct: 0, explanation: '1°=60分，1分=60秒，1°=3600秒' },
+            
+            { id: 189, chapter: 1, type: 'choice', difficulty: 2, question: '在数轴上，点A表示-2，点B表示3，则AB的中点表示的数是？', options: ['0.5', '-0.5', '2.5', '-2.5'], correct: 0, explanation: '(-2+3)/2=0.5' },
+            { id: 190, chapter: 1, type: 'judge', difficulty: 2, question: '数轴上的点与有理数一一对应。', options: ['正确', '错误'], correct: 1, explanation: '数轴上的点与实数一一对应' },
+            
+            { id: 191, chapter: 2, type: 'choice', difficulty: 2, question: '下列运算结果为正数的是？', options: ['(-3)×(-4)', '(-3)+(-4)', '-3-4', '(-3)-(-4)'], correct: 0, explanation: '同号相乘得正' },
+            { id: 192, chapter: 2, type: 'judge', difficulty: 2, question: '科学记数法中，a的取值范围是1≤a<10。', options: ['正确', '错误'], correct: 0, explanation: '科学记数法的定义' },
+            
+            { id: 193, chapter: 3, type: 'choice', difficulty: 2, question: '若x与y成反比例，且当x=3时y=4，则当x=2时y=？', options: ['6', '8', '2', '12'], correct: 0, explanation: 'k=xy=12，y=12/x=6' },
+            { id: 194, chapter: 3, type: 'judge', difficulty: 2, question: '代数式的值一定是正数。', options: ['正确', '错误'], correct: 1, explanation: '代数式的值可以是正数、负数或0' },
+            
+            { id: 195, chapter: 4, type: 'choice', difficulty: 2, question: '多项式x³ - 2x² + x - 1的项数是？', options: ['4', '3', '2', '5'], correct: 0, explanation: '有x³、-2x²、x、-1四项' },
+            { id: 196, chapter: 4, type: 'judge', difficulty: 2, question: '常数项的次数是0。', options: ['正确', '错误'], correct: 0, explanation: '常数项可以看作x⁰的系数' },
+            
+            { id: 197, chapter: 5, type: 'choice', difficulty: 2, question: '某商品原价100元，打8折后售价是？', options: ['80元', '20元', '120元', '92元'], correct: 0, explanation: '100×0.8=80' },
+            { id: 198, chapter: 5, type: 'judge', difficulty: 2, question: '解方程时，去分母要乘以所有分母的最小公倍数。', options: ['正确', '错误'], correct: 0, explanation: '去分母的方法' },
+            
+            { id: 199, chapter: 6, type: 'choice', difficulty: 2, question: '正方体的三视图都是？', options: ['正方形', '长方形', '圆形', '三角形'], correct: 0, explanation: '正方体的三视图都是正方形' },
+            { id: 200, chapter: 6, type: 'judge', difficulty: 2, question: '角的大小与边的长短无关。', options: ['正确', '错误'], correct: 0, explanation: '角的大小只与两边张开的程度有关' },
+            
+            { id: 201, chapter: 1, type: 'choice', difficulty: 1, question: '下列数中，不是有理数的是？', options: ['√3', '0', '-2', '1/2'], correct: 0, explanation: '√3是无理数，其他都是有理数' },
+            { id: 202, chapter: 1, type: 'choice', difficulty: 1, question: '有理数包括？', options: ['整数和分数', '正数和负数', '整数和小数', '正数和0'], correct: 0, explanation: '有理数包括整数和分数' },
+            { id: 203, chapter: 1, type: 'choice', difficulty: 2, question: '下列说法正确的是？', options: ['0是有理数', '无限小数都是无理数', '分数不是有理数', '所有小数都是有理数'], correct: 0, explanation: '0是有理数，无限循环小数是有理数' },
+            { id: 204, chapter: 1, type: 'choice', difficulty: 2, question: '最小的正有理数是？', options: ['不存在', '1', '0.1', '0'], correct: 0, explanation: '正有理数没有最小值' },
+            { id: 205, chapter: 1, type: 'choice', difficulty: 2, question: '下列各数：-1，0，1/2，π，属于有理数的有？', options: ['3个', '2个', '4个', '1个'], correct: 0, explanation: '-1，0，1/2是有理数，π是无理数' },
+            { id: 206, chapter: 1, type: 'choice', difficulty: 3, question: '若a是有理数，则-a一定是？', options: ['有理数', '负数', '正数', '无理数'], correct: 0, explanation: '有理数的相反数仍是有理数' },
+            { id: 207, chapter: 1, type: 'fill', difficulty: 1, question: '有理数分为______和分数', options: ['整数'], correct: 0, explanation: '有理数包括整数和分数' },
+            { id: 208, chapter: 1, type: 'fill', difficulty: 2, question: '所有的整数都是______（填有理数或无理数）', options: ['有理数'], correct: 0, explanation: '整数是有理数的一部分' },
+            { id: 209, chapter: 1, type: 'judge', difficulty: 1, question: '分数都是有理数。', options: ['正确', '错误'], correct: 0, explanation: '分数是有理数的定义' },
+            { id: 210, chapter: 1, type: 'judge', difficulty: 2, question: '有理数都可以表示为两个整数之比。', options: ['正确', '错误'], correct: 0, explanation: '有理数的定义就是两个整数之比' },
+            
+            { id: 211, chapter: 1, type: 'choice', difficulty: 1, question: '比较大小：-1和-2', options: ['-1 > -2', '-1 < -2', '-1 = -2'], correct: 0, explanation: '两个负数比较，绝对值小的反而大' },
+            { id: 212, chapter: 1, type: 'choice', difficulty: 1, question: '下列各数中，最大的是？', options: ['2', '-3', '0'], correct: 0, explanation: '正数大于0，0大于负数' },
+            { id: 213, chapter: 1, type: 'choice', difficulty: 2, question: '若a < 0，b > 0，则a与b的大小关系是？', options: ['a < b', 'a > b', 'a = b'], correct: 0, explanation: '负数小于正数' },
+            { id: 214, chapter: 1, type: 'choice', difficulty: 2, question: '比较大小：|-2|和|-3|', options: ['|-2| < |-3|', '|-2| > |-3|', '|-2| = |-3|'], correct: 0, explanation: '|-2|=2，|-3|=3' },
+            { id: 215, chapter: 1, type: 'choice', difficulty: 2, question: '在数轴上，右边的数______左边的数', options: ['大于', '小于', '等于'], correct: 0, explanation: '数轴上右边的数大于左边的数' },
+            { id: 216, chapter: 1, type: 'choice', difficulty: 3, question: '已知a < b < 0，则下列正确的是？', options: ['|a| > |b|', '|a| < |b|', '|a| = |b|'], correct: 0, explanation: '两个负数，较小的数绝对值较大' },
+            { id: 217, chapter: 1, type: 'fill', difficulty: 1, question: '比较大小：-5 ______ 3（填>、<或=）', options: ['<'], correct: 0, explanation: '负数小于正数' },
+            { id: 218, chapter: 1, type: 'fill', difficulty: 2, question: '比较大小：-0.5 ______ -0.3（填>、<或=）', options: ['<'], correct: 0, explanation: '|-0.5|=0.5 > |-0.3|=0.3' },
+            { id: 219, chapter: 1, type: 'judge', difficulty: 1, question: '0大于一切负数。', options: ['正确', '错误'], correct: 0, explanation: '0是正数和负数的分界' },
+            { id: 220, chapter: 1, type: 'judge', difficulty: 2, question: '两个有理数，绝对值大的数一定大。', options: ['正确', '错误'], correct: 1, explanation: '例如|-5| > |3|，但-5 < 3' },
+            
+            { id: 221, chapter: 2, type: 'choice', difficulty: 2, question: '计算：(-3) + 2 × (-4) = ?', options: ['-11', '5', '-5'], correct: 0, explanation: '先乘后加，-3 + (-8) = -11' },
+            { id: 222, chapter: 2, type: 'choice', difficulty: 2, question: '计算：10 - (-5) × 2 = ?', options: ['20', '0', '17'], correct: 0, explanation: '10 + 10 = 20' },
+            { id: 223, chapter: 2, type: 'choice', difficulty: 3, question: '计算：(-2)³ ÷ (-4) = ?', options: ['2', '-2', '1'], correct: 0, explanation: '-8 ÷ (-4) = 2' },
+            { id: 224, chapter: 2, type: 'choice', difficulty: 3, question: '计算：3 - [2 - (-1)] = ?', options: ['0', '6', '2'], correct: 0, explanation: '3 - 3 = 0' },
+            { id: 225, chapter: 2, type: 'choice', difficulty: 3, question: '计算：(-1) × (-2) × (-3) = ?', options: ['-6', '6', '-5'], correct: 0, explanation: '负因数有奇数个，积为负' },
+            { id: 226, chapter: 2, type: 'choice', difficulty: 3, question: '计算：(-4)² - (-3)² = ?', options: ['7', '-7', '25'], correct: 0, explanation: '16 - 9 = 7' },
+            { id: 227, chapter: 2, type: 'fill', difficulty: 2, question: '计算：(-2) × 3 - (-4) = ______', options: ['-2'], correct: 0, explanation: '-6 + 4 = -2' },
+            { id: 228, chapter: 2, type: 'fill', difficulty: 3, question: '计算：18 ÷ (-3) × 2 = ______', options: ['-12'], correct: 0, explanation: '-6 × 2 = -12' },
+            { id: 229, chapter: 2, type: 'fill', difficulty: 3, question: '计算：(-1) + (-1) - (-1) = ______', options: ['-1'], correct: 0, explanation: '-1 - 1 + 1 = -1' },
+            { id: 230, chapter: 2, type: 'judge', difficulty: 2, question: '先乘除后加减，有括号先算括号内。', options: ['正确', '错误'], correct: 0, explanation: '四则运算的顺序' },
+            
+            { id: 231, chapter: 5, type: 'choice', difficulty: 2, question: '小明有20元，买笔用了x元，还剩12元，求x', options: ['8', '32', '12'], correct: 0, explanation: '20 - x = 12，x = 8' },
+            { id: 232, chapter: 5, type: 'choice', difficulty: 2, question: '一个数的3倍比它的2倍多5，这个数是？', options: ['5', '1', '15'], correct: 0, explanation: '3x - 2x = 5，x = 5' },
+            { id: 233, chapter: 5, type: 'choice', difficulty: 2, question: '甲乙两人共有50元，甲比乙多10元，甲有多少元？', options: ['30', '20', '40'], correct: 0, explanation: '设乙x元，甲x+10，x+x+10=50' },
+            { id: 234, chapter: 5, type: 'choice', difficulty: 3, question: '一列火车行驶240公里用了3小时，平均速度是？', options: ['80公里/小时', '720公里/小时', '237公里/小时'], correct: 0, explanation: '速度=路程÷时间，240÷3=80' },
+            { id: 235, chapter: 5, type: 'choice', difficulty: 3, question: '某班男生人数是女生的2倍，全班45人，男生多少人？', options: ['30', '15', '20'], correct: 0, explanation: '设女生x人，男生2x，x+2x=45' },
+            { id: 236, chapter: 5, type: 'choice', difficulty: 3, question: '一件商品降价10%后售价90元，原价是？', options: ['100元', '99元', '81元'], correct: 0, explanation: '设原价x，0.9x=90，x=100' },
+            { id: 237, chapter: 5, type: 'fill', difficulty: 2, question: '三个连续整数的和是18，中间的数是______', options: ['6'], correct: 0, explanation: '设中间数x，x-1+x+x+1=18，3x=18' },
+            { id: 238, chapter: 5, type: 'fill', difficulty: 2, question: '父亲年龄是儿子的3倍，父亲比儿子大24岁，儿子______岁', options: ['12'], correct: 0, explanation: '设儿子x岁，3x-x=24，x=12' },
+            { id: 239, chapter: 5, type: 'fill', difficulty: 3, question: '小明每分钟走60米，t分钟走了300米，t=______', options: ['5'], correct: 0, explanation: '60t=300，t=5' },
+            { id: 240, chapter: 5, type: 'judge', difficulty: 2, question: '列方程解应用题时，设未知数后要根据题意列等式。', options: ['正确', '错误'], correct: 0, explanation: '列方程的基本步骤' },
+            
+            { id: 241, chapter: 6, type: 'choice', difficulty: 1, question: '下列图形中，是立体图形的是？', options: ['长方体', '三角形', '圆形'], correct: 0, explanation: '长方体是立体图形' },
+            { id: 242, chapter: 6, type: 'choice', difficulty: 1, question: '直线有几个端点？', options: ['0', '1', '2'], correct: 0, explanation: '直线没有端点' },
+            { id: 243, chapter: 6, type: 'choice', difficulty: 2, question: '正方体有多少条棱？', options: ['12', '6', '8'], correct: 0, explanation: '正方体有12条棱' },
+            { id: 244, chapter: 6, type: 'choice', difficulty: 2, question: '下列说法正确的是？', options: ['两点确定一条直线', '两点确定两条直线', '两点确定无数条直线'], correct: 0, explanation: '两点确定一条直线' },
+            { id: 245, chapter: 6, type: 'choice', difficulty: 2, question: '一个角是50°，它的余角是？', options: ['40°', '130°', '50°'], correct: 0, explanation: '90°-50°=40°' },
+            { id: 246, chapter: 6, type: 'choice', difficulty: 3, question: '一个角是120°，它的补角是？', options: ['60°', '240°', '120°'], correct: 0, explanation: '180°-120°=60°' },
+            { id: 247, chapter: 6, type: 'fill', difficulty: 1, question: '长方形有______个角', options: ['4'], correct: 0, explanation: '长方形有4个角' },
+            { id: 248, chapter: 6, type: 'fill', difficulty: 2, question: '一个直角是______度', options: ['90'], correct: 0, explanation: '直角是90°' },
+            { id: 249, chapter: 6, type: 'fill', difficulty: 3, question: '三角形三个内角的和是______度', options: ['180'], correct: 0, explanation: '三角形内角和是180°' },
+            { id: 250, chapter: 6, type: 'judge', difficulty: 1, question: '线段有两个端点，可以度量长度。', options: ['正确', '错误'], correct: 0, explanation: '线段的定义' }
+        ];
+        
+        const chapterNames = ['', '有理数', '有理数的运算', '代数式', '整式的加减', '一元一次方程', '几何图形初步'];
+        
+        function getQuestionsByChapter(chapter) {
+            return questionBank.filter(q => q.chapter === chapter);
+        }
+        
+        function getRandomQuestion(chapter) {
+            const chapterQuestions = getQuestionsByChapter(chapter);
+            const available = chapterQuestions.filter(q => !gameState.answeredQuestions.includes(q.id));
+            if (available.length === 0) {
+                return chapterQuestions[0];
+            }
+            return available[Math.floor(Math.random() * available.length)];
+        }
+        
+        function generateVariations(originalQuestion) {
+            const variations = [];
+            const chapter = originalQuestion.chapter;
+            
+            for (let i = 0; i < 3; i++) {
+                let newQuestion = null;
+                
+                if (chapter === 1) {
+                    const num = Math.floor(Math.random() * 10) + 1;
+                    const isNegative = Math.random() > 0.5;
+                    const absNum = isNegative ? `-${num}` : num;
+                    const correctAnswer = num;
+                    
+                    const options = [correctAnswer.toString()];
+                    while (options.length < 3) {
+                        let wrong;
+                        if (options.length === 1) {
+                            wrong = -correctAnswer;
+                        } else {
+                            wrong = Math.floor(Math.random() * 10) + 1;
+                        }
+                        const wrongStr = wrong.toString();
+                        if (!options.includes(wrongStr)) {
+                            options.push(wrongStr);
+                        }
+                    }
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: 1,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${absNum}的绝对值是多少？`,
+                        options: options,
+                        correct: 0,
+                        explanation: `|${absNum}|=${correctAnswer}`
+                    };
+                }
+                else if (chapter === 2) {
+                    const ops = ['+', '-', '×', '÷'];
+                    const op = ops[Math.floor(Math.random() * 4)];
+                    let num1, num2, answer;
+                    
+                    if (op === '+') {
+                        num1 = Math.floor(Math.random() * 10) - 5;
+                        num2 = Math.floor(Math.random() * 10) - 5;
+                        answer = num1 + num2;
+                    } else if (op === '-') {
+                        num1 = Math.floor(Math.random() * 10) - 5;
+                        num2 = Math.floor(Math.random() * 10) - 5;
+                        answer = num1 - num2;
+                    } else if (op === '×') {
+                        num1 = Math.floor(Math.random() * 6) - 3;
+                        num2 = Math.floor(Math.random() * 6) - 3;
+                        answer = num1 * num2;
+                    } else {
+                        num2 = Math.floor(Math.random() * 5) + 1;
+                        answer = Math.floor(Math.random() * 5) + 1;
+                        num1 = num2 * answer;
+                    }
+                    
+                    const options = [answer.toString()];
+                    while (options.length < 3) {
+                        const wrong = answer + (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 5) + 1);
+                        const wrongStr = wrong.toString();
+                        if (!options.includes(wrongStr)) {
+                            options.push(wrongStr);
+                        }
+                    }
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: 2,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${num1} ${op} ${num2} = ?`,
+                        options: options,
+                        correct: 0,
+                        explanation: `${num1} ${op} ${num2} = ${answer}`
+                    };
+                }
+                else if (chapter === 4) {
+                    const letters = ['a', 'b', 'x', 'y'];
+                    const l1 = letters[Math.floor(Math.random() * 4)];
+                    const l2 = letters[Math.floor(Math.random() * 4)];
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: 4,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `下列各组是同类项的是？`,
+                        options: [
+                            `${l1}²和2${l1}²`,
+                            `${l1}和${l2}`,
+                            `${l1}${l2}和${l1}²${l2}`
+                        ],
+                        correct: 0,
+                        explanation: `同类项要求所含字母相同，相同字母的指数也相同`
+                    };
+                }
+                else if (chapter === 5) {
+                    const a = Math.floor(Math.random() * 5) + 1;
+                    const b = Math.floor(Math.random() * 10) - 5;
+                    const c = Math.floor(Math.random() * 10) + 1;
+                    const answer = (c - b) / a;
+                    
+                    const options = [answer.toString()];
+                    while (options.length < 3) {
+                        const wrong = answer + (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 3) + 1);
+                        const wrongStr = wrong.toString();
+                        if (!options.includes(wrongStr)) {
+                            options.push(wrongStr);
+                        }
+                    }
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: 5,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${a}x + ${b} = ${c}，x = ?`,
+                        options: options,
+                        correct: 0,
+                        explanation: `${a}x = ${c} - ${b} = ${c - b}，x = ${(c - b) / a}`
+                    };
+                }
+                else if (chapter === 6) {
+                    const type = Math.random() > 0.5 ? '余角' : '补角';
+                    const angle = type === '余角' ? Math.floor(Math.random() * 80) + 10 : Math.floor(Math.random() * 170) + 10;
+                    const answer = type === '余角' ? 90 - angle : 180 - angle;
+                    
+                    const options = [answer.toString()];
+                    while (options.length < 3) {
+                        const wrong = answer + (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 10) + 5);
+                        const wrongStr = wrong.toString();
+                        if (!options.includes(wrongStr)) {
+                            options.push(wrongStr);
+                        }
+                    }
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: 6,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `一个角是${angle}°，它的${type}是多少度？`,
+                        options: options,
+                        correct: 0,
+                        explanation: `${type}之和为${type === '余角' ? '90' : '180'}°，${type === '余角' ? '90' : '180'}-${angle}=${answer}`
+                    };
+                }
+                else {
+                    const num1 = Math.floor(Math.random() * 10) + 1;
+                    const num2 = Math.floor(Math.random() * 10) + 1;
+                    const answer = num1 + num2;
+                    
+                    const options = [answer.toString()];
+                    while (options.length < 3) {
+                        const wrong = answer + (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 5) + 1);
+                        const wrongStr = wrong.toString();
+                        if (!options.includes(wrongStr)) {
+                            options.push(wrongStr);
+                        }
+                    }
+                    
+                    newQuestion = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: chapter,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${num1} + ${num2} = ?`,
+                        options: options,
+                        correct: 0,
+                        explanation: `${num1} + ${num2} = ${answer}`
+                    };
+                }
+                
+                if (newQuestion.options.length !== 3) {
+                    while (newQuestion.options.length < 3) {
+                        const answer = parseInt(newQuestion.options[0]) || Math.floor(Math.random() * 20) + 1;
+                        const newOpt = (answer + newQuestion.options.length * 2 + Math.floor(Math.random() * 3)).toString();
+                        if (!newQuestion.options.includes(newOpt)) {
+                            newQuestion.options.push(newOpt);
+                        }
+                    }
+                    if (newQuestion.options.length > 3) {
+                        newQuestion.options = newQuestion.options.slice(0, 3);
+                    }
+                }
+                
+                if (newQuestion.correct < 0 || newQuestion.correct >= 3) {
+                    newQuestion.correct = 0;
+                }
+                
+                variations.push(newQuestion);
+            }
+            
+            return variations;
+        }
+        
+        let errors = JSON.parse(localStorage.getItem('math_errors') || '[]');
+        
+        function saveError(question, userAnswer) {
+            const existing = errors.find(e => e.id === question.id);
+            const now = new Date().toLocaleString('zh-CN');
+            if (existing) {
+                existing.errorCount++;
+                existing.lastWrongAnswer = userAnswer;
+                existing.lastErrorTime = now;
+            } else {
+                errors.push({
+                    id: question.id,
+                    chapter: question.chapter,
+                    type: question.type,
+                    question: question.question,
+                    options: question.options,
+                    correctAnswer: question.options[question.correct],
+                    userAnswer: userAnswer,
+                    errorCount: 1,
+                    lastWrongAnswer: userAnswer,
+                    lastErrorTime: now
+                });
+            }
+            localStorage.setItem('math_errors', JSON.stringify(errors));
+        }
+        
+        function removeError(questionId) {
+            const index = errors.findIndex(e => e.id === questionId);
+            if (index > -1) {
+                errors.splice(index, 1);
+                localStorage.setItem('math_errors', JSON.stringify(errors));
+                return true;
+            }
+            return false;
+        }
+        
+        function updateHearts() {
+            const heartsDiv = document.getElementById('hearts');
+            heartsDiv.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const heart = document.createElement('div');
+                heart.className = `heart ${i < gameState.lives ? '' : 'empty'}`;
+                heartsDiv.appendChild(heart);
+            }
+        }
+        
+        function updateHUD() {
+            document.getElementById('scoreVal').textContent = gameState.score;
+            document.getElementById('levelVal').textContent = gameState.currentLevel;
+            document.getElementById('comboVal').textContent = gameState.combo;
+            updateHearts();
+        }
+        
+        function showQuiz(enemy) {
+            gameState.paused = true;
+            gameState.quiz = true;
+            gameState.currentEnemy = enemy;
+            
+            const question = getRandomQuestion(gameState.currentLevel);
+            gameState.currentQuestion = question;
+            
+            document.getElementById('quizTitle').textContent = `第${gameState.currentLevel}章 ${chapterNames[gameState.currentLevel]}`;
+            document.getElementById('quizQuestion').textContent = question.question;
+            
+            const optionsDiv = document.getElementById('quizOptions');
+            optionsDiv.innerHTML = '';
+            
+            question.options.forEach((opt, idx) => {
+                const option = document.createElement('div');
+                option.className = 'quiz-option';
+                option.textContent = question.type === 'choice' ? `${['A', 'B', 'C', 'D'][idx]}. ${opt}` : opt;
+                option.onclick = () => checkAnswer(idx);
+                optionsDiv.appendChild(option);
+            });
+            
+            document.getElementById('quizFeedback').textContent = '';
+            document.getElementById('quizPopup').style.display = 'block';
+            
+            startTimer();
+        }
+        
+        function startTimer() {
+            gameState.timer = 10;
+            updateTimerUI();
+            
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+            }
+            
+            gameState.timerInterval = setInterval(() => {
+                gameState.timer--;
+                updateTimerUI();
+                
+                if (gameState.timer <= 0) {
+                    clearInterval(gameState.timerInterval);
+                    checkAnswer(-1);
+                }
+            }, 1000);
+        }
+        
+        function updateTimerUI() {
+            const timerBar = document.getElementById('timerBar');
+            const timerText = document.getElementById('timerText');
+            
+            const percentage = (gameState.timer / 10) * 100;
+            timerBar.style.width = percentage + '%';
+            timerText.textContent = gameState.timer;
+            
+            timerBar.className = 'timer-bar';
+            if (gameState.timer <= 3) {
+                timerBar.classList.add('danger');
+            } else if (gameState.timer <= 5) {
+                timerBar.classList.add('warning');
+            }
+        }
+        
+        function stopTimer() {
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+                gameState.timerInterval = null;
+            }
+        }
+        
+        function getOptionLabel(index) {
+            const labels = ['A', 'B', 'C', 'D'];
+            return labels[index] || '';
+        }
+        
+        function checkAnswer(selectedIndex) {
+            stopTimer();
+            
+            const question = gameState.currentQuestion;
+            const isCorrect = selectedIndex === question.correct;
+            
+            const feedback = document.getElementById('quizFeedback');
+            if (isCorrect) {
+                feedback.textContent = '✓ 正确！';
+                feedback.className = 'quiz-feedback correct';
+            } else {
+                if (selectedIndex === -1) {
+                    feedback.textContent = `⏰ 时间到！正确答案：${getOptionLabel(question.correct)}. ${question.options[question.correct]}`;
+                } else {
+                    feedback.textContent = `✗ 错误！正确答案：${getOptionLabel(question.correct)}. ${question.options[question.correct]}`;
+                }
+                feedback.className = 'quiz-feedback wrong';
+                
+                saveError(question, selectedIndex === -1 ? '超时未答' : question.options[selectedIndex]);
+            }
+            
+            const optionsDiv = document.getElementById('quizOptions');
+            const options = optionsDiv.querySelectorAll('.quiz-option');
+            options.forEach((opt, idx) => {
+                opt.onclick = null;
+                opt.style.cursor = 'not-allowed';
+                if (idx === question.correct) {
+                    opt.classList.add('correct');
+                } else if (idx === selectedIndex && !isCorrect) {
+                    opt.classList.add('wrong');
+                }
+                opt.classList.add('disabled');
+            });
+            
+            const timerBar = document.getElementById('timerBar');
+            const timerText = document.getElementById('timerText');
+            timerBar.style.display = 'block';
+            timerText.style.display = 'block';
+            
+            let waitTime = 3;
+            timerText.textContent = waitTime;
+            timerBar.style.width = '100%';
+            timerBar.className = 'timer-bar';
+            
+            const waitInterval = setInterval(() => {
+                waitTime--;
+                timerText.textContent = waitTime;
+                timerBar.style.width = (waitTime / 3) * 100 + '%';
+                
+                if (waitTime <= 1) {
+                    timerBar.className = 'timer-bar danger';
+                } else if (waitTime <= 2) {
+                    timerBar.className = 'timer-bar warning';
+                }
+                
+                if (waitTime <= 0) {
+                    clearInterval(waitInterval);
+                    document.getElementById('quizPopup').style.display = 'none';
+                    gameState.quiz = false;
+                    gameState.paused = false;
+                    gameState.nextQuestionWaiting = true;
+                    gameState.nextQuestionTimer = 30;
+                    
+                    if (isCorrect) {
+                        if (gameState.currentEnemy) {
+                            gameState.currentEnemy.hit();
+                            gameState.currentEnemy = null;
+                        }
+                        gameState.questionsAnswered++;
+                        gameState.questionsCorrect++;
+                        updateHUD();
+                        checkLevelComplete();
+                    } else {
+                        gameState.combo = 0;
+                        if (gameState.currentEnemy) {
+                            gameState.lives -= gameState.currentEnemy.damage;
+                            updateHearts();
+                            if (gameState.lives <= 0) {
+                                endGame();
+                            }
+                        }
+                        gameState.questionsAnswered++;
+                        updateHUD();
+                    }
+                }
+            }, 1000);
+        }
+        
+        function checkLevelComplete() {
+            if (gameState.questionsCorrect >= 10 && bossSpawned) {
+                const accuracy = gameState.questionsCorrect / gameState.questionsAnswered;
+                
+                document.getElementById('levelScore').textContent = gameState.score;
+                document.getElementById('levelAccuracy').textContent = Math.round(accuracy * 100) + '%';
+                document.getElementById('levelCombo').textContent = gameState.maxCombo;
+                
+                let stars = '';
+                if (accuracy === 1 && gameState.questionsCorrect === 10) {
+                    stars = '★★★';
+                } else if (accuracy >= 0.8) {
+                    stars = '★★☆';
+                } else {
+                    stars = '★☆☆';
+                }
+                document.getElementById('levelStars').textContent = stars;
+                
+                document.getElementById('levelComplete').style.display = 'block';
+                gameState.levelComplete = true;
+                gameState.paused = true;
+                
+                const unlockedLevels = JSON.parse(localStorage.getItem('unlockedLevels') || '1');
+                if (gameState.currentLevel >= unlockedLevels && gameState.currentLevel < 6) {
+                    localStorage.setItem('unlockedLevels', gameState.currentLevel + 1);
+                }
+            }
+        }
+        
+        function nextLevel() {
+            if (gameState.currentLevel >= 6) {
+                endGame();
+                return;
+            }
+            
+            gameState.currentLevel++;
+            gameState.questionsAnswered = 0;
+            gameState.questionsCorrect = 0;
+            gameState.answeredQuestions = [];
+            gameState.maxCombo = 0;
+            gameState.bossSpawned = false;
+            enemySpawnTimer = 0;
+            
+            enemies = [];
+            bullets = [];
+            enemyBullets = [];
+            explosions = [];
+            floatingTexts = [];
+            
+            document.getElementById('levelComplete').style.display = 'none';
+            gameState.levelComplete = false;
+            gameState.paused = false;
+            
+            updateHUD();
+        }
+        
+        function endGame() {
+            gameState.gameOver = true;
+            gameState.paused = true;
+            
+            const accuracy = gameState.questionsAnswered > 0 
+                ? gameState.questionsCorrect / gameState.questionsAnswered 
+                : 0;
+            
+            document.getElementById('resultScore').textContent = gameState.score;
+            document.getElementById('resultAccuracy').textContent = Math.round(accuracy * 100) + '%';
+            document.getElementById('resultLevel').textContent = gameState.currentLevel;
+            
+            let stars = '';
+            if (accuracy >= 0.9) {
+                stars = '★★★';
+            } else if (accuracy >= 0.7) {
+                stars = '★★☆';
+            } else if (accuracy >= 0.5) {
+                stars = '★☆☆';
+            }
+            document.getElementById('resultStars').textContent = stars;
+            
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        function resetGame() {
+            gameState.currentLevel = 1;
+            gameState.score = 0;
+            gameState.lives = 5;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.questionsAnswered = 0;
+            gameState.questionsCorrect = 0;
+            gameState.answeredQuestions = [];
+            gameState.difficultyMultiplier = 1;
+            gameState.bossSpawned = false;
+            enemySpawnTimer = 0;
+            
+            player.x = 100;
+            player.y = canvasHeight - player.height - 50;
+            
+            enemies = [];
+            bullets = [];
+            enemyBullets = [];
+            explosions = [];
+            floatingTexts = [];
+            
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('levelComplete').style.display = 'none';
+            gameState.gameOver = false;
+            gameState.levelComplete = false;
+            gameState.paused = false;
+            
+            updateHUD();
+        }
+        
+        function backToMenu() {
+            gameState.menu = true;
+            gameState.playing = false;
+            
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('levelComplete').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'block';
+        }
+        
+        function startGame() {
+            gameState.menu = false;
+            gameState.playing = true;
+            gameState.paused = false;
+            
+            document.getElementById('mainMenu').style.display = 'none';
+            
+            resetGame();
+            gameLoop();
+        }
+        
+        function showKnowledgeTree() {
+            document.getElementById('mainMenu').style.display = 'none';
+            const unlockedLevels = parseInt(localStorage.getItem('unlockedLevels') || '1');
+            
+            let html = '<h2>📚 知识树</h2><div class="knowledge-tree">';
+            for (let i = 1; i <= 6; i++) {
+                const locked = i > unlockedLevels;
+                html += `
+                    <div class="chapter-card ${locked ? 'locked' : ''}" onclick="${locked ? '' : `showStudy(${i})`}">
+                        <div class="icon">${['📐', '🔢', '✏️', '📝', '🧮', '📊'][i-1]}</div>
+                        <div class="name">第${i}章 ${chapterNames[i]}</div>
+                        ${locked ? '<div style="color:#999;font-size:12px;">🔒 未解锁</div>' : ''}
+                    </div>
+                `;
+            }
+            html += '</div>';
+            
+            document.getElementById('modalContent').innerHTML = html;
+            document.getElementById('modal').style.display = 'block';
+        }
+        
+        const studyTopics = {
+            1: [
+                { title: '有理数的概念', content: '<p>有理数包括整数和分数。整数分为正整数、0和负整数；分数包括正分数和负分数。</p><div class="example">例：-3、0、5、1/2、-3/4都是有理数</div>' },
+                { title: '数轴', content: '<p>数轴三要素：原点、正方向、单位长度。任何有理数都可以在数轴上表示。</p><div class="example">例：在数轴上表示-2和3</div>' },
+                { title: '相反数', content: '<p>只有符号不同的两个数互为相反数。0的相反数是0。</p><div class="example">例：-5的相反数是5，a的相反数是-a</div>' },
+                { title: '绝对值', content: '<p>绝对值表示一个数在数轴上到原点的距离。正数和0的绝对值是它本身，负数的绝对值是它的相反数。</p><div class="example">例：|-5|=5，|3|=3，|0|=0</div>' },
+                { title: '有理数比较大小', content: '<p>正数大于0，0大于负数，正数大于负数；两个负数比较，绝对值大的反而小。</p><div class="example">例：-2 > -3（因为|-2|=2 < |-3|=3）</div>' }
+            ],
+            2: [
+                { title: '有理数加法', content: '<p>同号两数相加，取相同符号，绝对值相加；异号两数相加，取绝对值较大的符号，绝对值相减。</p><div class="example">例：(-3)+(-5)=-8，(-3)+5=2</div>' },
+                { title: '有理数减法', content: '<p>减去一个数等于加上这个数的相反数。</p><div class="example">例：5-(-3)=5+3=8</div>' },
+                { title: '有理数乘法', content: '<p>两数相乘，同号得正，异号得负，绝对值相乘。</p><div class="example">例：(-3)×(-4)=12，(-3)×4=-12</div>' },
+                { title: '有理数除法', content: '<p>除以一个不为0的数等于乘以这个数的倒数。</p><div class="example">例：6÷(-2)=6×(-1/2)=-3</div>' },
+                { title: '乘方', content: '<p>求n个相同因数的积的运算叫乘方。负数的偶次幂是正数，负数的奇次幂是负数。</p><div class="example">例：(-2)²=4，(-2)³=-8</div>' },
+                { title: '混合运算', content: '<p>先乘方，后乘除，最后加减；有括号先算括号内。</p><div class="example">例：3+4×2=3+8=11</div>' }
+            ],
+            3: [
+                { title: '代数式的概念', content: '<p>用运算符号把数和字母连接而成的式子叫代数式。单独的一个数或字母也是代数式。</p><div class="example">例：2x、a+b、5都是代数式</div>' },
+                { title: '列代数式', content: '<p>把实际问题中的数量关系用代数式表示出来。</p><div class="example">例："a的3倍与2的差"表示为3a-2</div>' },
+                { title: '代数式的值', content: '<p>用数值代替代数式中的字母，按照运算关系计算得出的结果。</p><div class="example">例：当x=2时，2x+3=2×2+3=7</div>' },
+                { title: '反比例关系', content: '<p>如果xy=k（k为常数且k≠0），则x与y成反比例关系。</p><div class="example">例：路程一定时，速度和时间成反比</div>' }
+            ],
+            4: [
+                { title: '单项式', content: '<p>数与字母的积组成的代数式叫单项式。单项式中的数字因数叫系数，所有字母指数的和叫次数。</p><div class="example">例：-3x²y的系数是-3，次数是3</div>' },
+                { title: '多项式', content: '<p>几个单项式的和叫多项式。每个单项式叫多项式的项，不含字母的项叫常数项，次数最高项的次数叫多项式的次数。</p><div class="example">例：2x²-3x+1是二次三项式</div>' },
+                { title: '同类项', content: '<p>所含字母相同，并且相同字母的指数也相同的项叫同类项。所有常数项都是同类项。</p><div class="example">例：3x²y和-2x²y是同类项</div>' },
+                { title: '合并同类项', content: '<p>把同类项的系数相加，字母和字母的指数不变。</p><div class="example">例：3x+2x=5x</div>' },
+                { title: '去括号', content: '<p>括号前是"+"，去括号后各项符号不变；括号前是"-"，去括号后各项符号改变。</p><div class="example">例：-(a-b)=-a+b</div>' }
+            ],
+            5: [
+                { title: '方程的概念', content: '<p>含有未知数的等式叫方程。只含有一个未知数，未知数的次数是1的方程叫一元一次方程。</p><div class="example">例：2x+3=7是一元一次方程</div>' },
+                { title: '等式的性质', content: '<p>性质1：等式两边同时加（减）同一个数，等式仍然成立。性质2：等式两边同时乘（除以）同一个不为0的数，等式仍然成立。</p><div class="example">例：由x+3=5得x=5-3</div>' },
+                { title: '解方程步骤', content: '<p>去分母→去括号→移项→合并同类项→系数化为1</p><div class="example">例：2(x-1)=4 → x-1=2 → x=3</div>' },
+                { title: '列方程解应用题', content: '<p>审题→设未知数→列方程→解方程→检验→作答</p><div class="example">例：设未知数，根据等量关系列方程</div>' }
+            ],
+            6: [
+                { title: '立体图形与平面图形', content: '<p>立体图形：正方体、长方体、圆柱、圆锥等。平面图形：三角形、长方形、圆形等。</p><div class="example">例：正方体是立体图形，正方形是平面图形</div>' },
+                { title: '直线、射线、线段', content: '<p>直线没有端点，射线有一个端点，线段有两个端点。两点确定一条直线，两点之间线段最短。</p><div class="example">例：经过A、B两点只能画一条直线</div>' },
+                { title: '角的概念', content: '<p>由两条有公共端点的射线组成的图形叫角。度分秒换算：1°=60\'，1\'=60"。</p><div class="example">例：30°30\'=30.5°</div>' },
+                { title: '角平分线', content: '<p>从一个角的顶点出发，把这个角分成两个相等的角的射线叫角平分线。</p><div class="example">例：OC平分∠AOB，则∠AOC=∠BOC</div>' },
+                { title: '余角与补角', content: '<p>和为90°的两个角互余，和为180°的两个角互补。同角（等角）的余角相等，同角（等角）的补角相等。</p><div class="example">例：∠A=30°，则它的余角是60°</div>' }
+            ]
+        };
+        
+        function showStudy(chapter) {
+            const topics = studyTopics[chapter];
+            let html = `
+                <h2>第${chapter}章 ${chapterNames[chapter]}</h2>
+                <div class="study-panel">
+                    <div class="sidebar">
+            `;
+            
+            topics.forEach((topic, idx) => {
+                html += `<div class="topic ${idx === 0 ? 'active' : ''}" onclick="showStudyTopic(${chapter}, ${idx})">${topic.title}</div>`;
+            });
+            
+            html += `
+                    </div>
+                    <div class="content" id="studyContent">
+                        ${topics[0].content}
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('modalContent').innerHTML = html;
+        }
+        
+        function showStudyTopic(chapter, idx) {
+            const topics = studyTopics[chapter];
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.querySelectorAll('.topic').forEach((t, i) => {
+                t.className = `topic ${i === idx ? 'active' : ''}`;
+            });
+            document.getElementById('studyContent').innerHTML = topics[idx].content;
+        }
+        
+        function showPractice() {
+            document.getElementById('mainMenu').style.display = 'none';
+            const unlockedLevels = parseInt(localStorage.getItem('unlockedLevels') || '1');
+            
+            let html = '<h2>🎯 练习模块</h2><div class="knowledge-tree">';
+            for (let i = 1; i <= 6; i++) {
+                const locked = i > unlockedLevels;
+                html += `
+                    <div class="chapter-card ${locked ? 'locked' : ''}" onclick="${locked ? '' : `startPractice(${i})`}">
+                        <div class="icon">${['📐', '🔢', '✏️', '📝', '🧮', '📊'][i-1]}</div>
+                        <div class="name">第${i}章 ${chapterNames[i]}</div>
+                        ${locked ? '<div style="color:#999;font-size:12px;">🔒 未解锁</div>' : '<div style="color:#27ae60;font-size:12px;">开始练习</div>'}
+                    </div>
+                `;
+            }
+            html += '</div>';
+            
+            document.getElementById('modalContent').innerHTML = html;
+            document.getElementById('modal').style.display = 'block';
+        }
+        
+        function startPractice(chapter) {
+            let practiceQuestions = getQuestionsByChapter(chapter);
+            practiceQuestions = practiceQuestions.sort(() => Math.random() - 0.5).slice(0, 10);
+            
+            let currentIdx = 0;
+            let correctCount = 0;
+            
+            function showPracticeQuestion() {
+                if (currentIdx >= practiceQuestions.length) {
+                    const accuracy = correctCount / practiceQuestions.length;
+                    let stars = '';
+                    if (accuracy === 1) stars = '★★★';
+                    else if (accuracy >= 0.8) stars = '★★☆';
+                    else if (accuracy >= 0.7) stars = '★☆☆';
+                    
+                    document.getElementById('modalContent').innerHTML = `
+                        <h2>练习完成！</h2>
+                        <div class="result-panel">
+                            <div class="stars">${stars}</div>
+                            <div class="stats">
+                                <div class="stat-item">正确率: ${Math.round(accuracy * 100)}%</div>
+                                <div class="stat-item">正确: ${correctCount}/${practiceQuestions.length}</div>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="showPractice()">再练一次</button>
+                        <button class="btn btn-secondary" onclick="closeModal()">返回</button>
+                    `;
+                    return;
+                }
+                
+                const question = practiceQuestions[currentIdx];
+                let html = `
+                    <h3>第${currentIdx + 1}/${practiceQuestions.length}题</h3>
+                    <div class="question" style="font-size:20px;margin:20px 0;">${question.question}</div>
+                    <div class="quiz-options">
+                `;
+                
+                question.options.forEach((opt, idx) => {
+                    html += `
+                        <div class="quiz-option" onclick="checkPracticeAnswer(${idx}, ${question.correct})">
+                            ${question.type === 'choice' ? `${getOptionLabel(idx)}. ` : ''}${opt}
+                        </div>
+                    `;
+                });
+                
+                html += '</div><div id="practiceFeedback" style="margin-top:20px;font-weight:bold;"></div>';
+                document.getElementById('modalContent').innerHTML = html;
+            }
+            
+            window.checkPracticeAnswer = function(selected, correct) {
+                const feedback = document.getElementById('practiceFeedback');
+                const question = practiceQuestions[currentIdx];
+                
+                if (selected === correct) {
+                    feedback.textContent = '✓ 正确！';
+                    feedback.style.color = '#2ecc71';
+                    correctCount++;
+                } else {
+                    feedback.textContent = `✗ 错误！正确答案：${question.options[correct]}`;
+                    feedback.style.color = '#e74c3c';
+                    saveError(question, question.options[selected]);
+                }
+                
+                currentIdx++;
+                setTimeout(showPracticeQuestion, 1000);
+            };
+            
+            showPracticeQuestion();
+        }
+        
+        function showErrors() {
+            document.getElementById('mainMenu').style.display = 'none';
+            
+            errors = JSON.parse(localStorage.getItem('math_errors') || '[]');
+            
+            const totalErrors = errors.length;
+            const totalCount = errors.reduce((sum, e) => sum + e.errorCount, 0);
+            
+            let html = `
+                <h2>📝 错题本</h2>
+                <div style="margin-bottom:20px;font-size:16px;color:#666;">
+                    错题总数：${totalErrors} 题 | 总错误次数：${totalCount} 次
+                </div>
+                <div class="chapter-filter">
+                    <button class="active" onclick="filterErrors(0)">全部</button>
+            `;
+            
+            for (let i = 1; i <= 6; i++) {
+                html += `<button onclick="filterErrors(${i})">第${i}章</button>`;
+            }
+            
+            html += '</div><div class="errors-list" id="errorsList"></div>';
+            
+            document.getElementById('modalContent').innerHTML = html;
+            document.getElementById('modal').style.display = 'block';
+            
+            renderErrors(0);
+        }
+        
+        function filterErrors(chapter) {
+            const buttons = document.querySelectorAll('.chapter-filter button');
+            buttons.forEach(b => b.classList.remove('active'));
+            renderErrors(chapter);
+        }
+        
+        function renderErrors(chapter) {
+            const list = document.getElementById('errorsList');
+            let filtered = chapter === 0 ? [...errors] : errors.filter(e => e.chapter === chapter);
+            
+            filtered.sort((a, b) => b.errorCount - a.errorCount);
+            
+            if (filtered.length === 0) {
+                list.innerHTML = '<div style="text-align:center;color:#999;padding:40px;">暂无错题</div>';
+                return;
+            }
+            
+            let html = '';
+            filtered.forEach((error, idx) => {
+                html += `
+                    <div class="error-item">
+                        <div class="question">${idx + 1}. ${error.question}</div>
+                        <div class="info">
+                            章节：第${error.chapter}章 | 错误次数：${error.errorCount}次
+                            ${error.lastErrorTime ? '| 最后错误：' + error.lastErrorTime : ''}
+                        </div>
+                        <div style="font-size:14px;margin:5px 0;">
+                            <span style="color:#e74c3c;">你的答案：${error.lastWrongAnswer}</span>
+                            <span style="color:#27ae60;margin-left:15px;">正确答案：${error.correctAnswer}</span>
+                        </div>
+                        <button class="variation-btn" onclick="showVariations('${error.id}')">举一反三</button>
+                    </div>
+                `;
+            });
+            
+            list.innerHTML = html;
+        }
+        
+        function showVariations(originalId) {
+            console.log('showVariations called with originalId:', originalId);
+            
+            originalId = String(originalId);
+            
+            const originalError = errors.find(e => String(e.id) === originalId);
+            if (!originalError) {
+                console.log('showVariations: originalError not found');
+                return;
+            }
+            
+            const originalQuestion = questionBank.find(q => String(q.id) === originalId);
+            if (!originalQuestion) {
+                console.log('showVariations: originalQuestion not found');
+                return;
+            }
+            
+            let variations = generateVariations(originalQuestion);
+            console.log('showVariations: generated variations count:', variations ? variations.length : 0);
+            
+            if (!variations || variations.length === 0) {
+                variations = [];
+            }
+            
+            while (variations.length < 3) {
+                const idx = variations.length;
+                const chapter = originalQuestion.chapter;
+                let fallbackQuestion = null;
+                
+                if (chapter === 1) {
+                    const num = Math.floor(Math.random() * 10) + 1;
+                    const isNegative = Math.random() > 0.5;
+                    const absNum = isNegative ? `-${num}` : num;
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: 1,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${absNum}的绝对值是多少？`,
+                        options: [num.toString(), (-num).toString(), '0'],
+                        correct: 0,
+                        explanation: `|${absNum}|=${num}`
+                    };
+                } else if (chapter === 2) {
+                    const num1 = Math.floor(Math.random() * 10) - 5;
+                    const num2 = Math.floor(Math.random() * 10) - 5;
+                    const answer = num1 + num2;
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: 2,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${num1} + ${num2} = ?`,
+                        options: [answer.toString(), (answer + 1).toString(), (answer - 1).toString()],
+                        correct: 0,
+                        explanation: `${num1} + ${num2} = ${answer}`
+                    };
+                } else if (chapter === 4) {
+                    const letters = ['a', 'b', 'x', 'y'];
+                    const l1 = letters[Math.floor(Math.random() * 4)];
+                    const l2 = letters[Math.floor(Math.random() * 4)];
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: 4,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `下列各组是同类项的是？`,
+                        options: [`${l1}²和2${l1}²`, `${l1}和${l2}`, `${l1}${l2}和${l1}²${l2}`],
+                        correct: 0,
+                        explanation: `同类项要求所含字母相同，相同字母的指数也相同`
+                    };
+                } else if (chapter === 5) {
+                    const a = Math.floor(Math.random() * 5) + 1;
+                    const b = Math.floor(Math.random() * 10) - 5;
+                    const c = Math.floor(Math.random() * 10) + 1;
+                    const answer = (c - b) / a;
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: 5,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${a}x + ${b} = ${c}，x = ?`,
+                        options: [answer.toString(), (c + b).toString(), ((c - b) * a).toString()],
+                        correct: 0,
+                        explanation: `${a}x = ${c} - ${b}，x = ${answer}`
+                    };
+                } else if (chapter === 6) {
+                    const type = Math.random() > 0.5 ? '余角' : '补角';
+                    const angle = type === '余角' ? Math.floor(Math.random() * 80) + 10 : Math.floor(Math.random() * 170) + 10;
+                    const answer = type === '余角' ? 90 - angle : 180 - angle;
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: 6,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `一个角是${angle}°，它的${type}是多少度？`,
+                        options: [answer.toString(), angle.toString(), (answer + 10).toString()],
+                        correct: 0,
+                        explanation: `${type}之和为${type === '余角' ? '90' : '180'}°`
+                    };
+                } else {
+                    const num1 = Math.floor(Math.random() * 10) + 1;
+                    const num2 = Math.floor(Math.random() * 10) + 1;
+                    const answer = num1 + num2;
+                    fallbackQuestion = {
+                        id: `var_${originalQuestion.id}_${idx}`,
+                        chapter: chapter,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: `${num1} + ${num2} = ?`,
+                        options: [answer.toString(), (answer + 1).toString(), (answer - 1).toString()],
+                        correct: 0,
+                        explanation: `${num1} + ${num2} = ${answer}`
+                    };
+                }
+                
+                variations.push(fallbackQuestion);
+            }
+            
+            for (let i = 0; i < variations.length; i++) {
+                let v = variations[i];
+                
+                if (!v || !v.question) {
+                    v = {
+                        id: `var_${originalQuestion.id}_${i}`,
+                        chapter: originalQuestion.chapter,
+                        type: 'choice',
+                        difficulty: originalQuestion.difficulty,
+                        question: originalQuestion.question,
+                        options: originalQuestion.options ? originalQuestion.options.slice(0, 3) : ['1', '2', '3'],
+                        correct: originalQuestion.correct || 0,
+                        explanation: originalQuestion.explanation || ''
+                    };
+                    variations[i] = v;
+                }
+                
+                if (!v.options || !Array.isArray(v.options)) {
+                    v.options = ['1', '2', '3'];
+                }
+                
+                while (v.options.length < 3) {
+                    const answer = parseInt(v.options[0]) || Math.floor(Math.random() * 20) + 1;
+                    const newOpt = (answer + v.options.length * 2 + Math.floor(Math.random() * 3)).toString();
+                    if (!v.options.includes(newOpt)) {
+                        v.options.push(newOpt);
+                    }
+                }
+                
+                if (v.options.length > 3) {
+                    v.options = v.options.slice(0, 3);
+                }
+                
+                if (v.correct === undefined || v.correct === null || typeof v.correct !== 'number') {
+                    v.correct = 0;
+                }
+                
+                if (v.correct < 0 || v.correct >= v.options.length) {
+                    v.correct = 0;
+                }
+            }
+            
+            console.log('showVariations: variations after fix:', variations.length);
+            
+            let currentIdx = 0;
+            let correctCount = 0;
+            let hasWrong = false;
+            
+            function showVariationQuestion() {
+                if (currentIdx >= variations.length) {
+                    let html = `
+                        <h3>举一反三完成！</h3>
+                        <div style="margin:20px 0;font-size:18px;">
+                            正确：${correctCount}/${variations.length}
+                        </div>
+                    `;
+                    
+                    if (correctCount === variations.length) {
+                        html += `
+                            <div style="color:#27ae60;margin-bottom:20px;">🎉 全部正确！是否从错题本移除原题？</div>
+                            <button class="btn btn-success" onclick="confirmRemoveError('${originalId}')">确认移除</button>
+                        `;
+                    } else {
+                        html += `
+                            <div style="color:#e74c3c;margin-bottom:20px;">还有错题需要继续练习！</div>
+                        `;
+                    }
+                    
+                    html += '<button class="btn btn-secondary" onclick="showErrors()">返回错题本</button>';
+                    document.getElementById('modalContent').innerHTML = html;
+                    return;
+                }
+                
+                const question = variations[currentIdx];
+                let html = `
+                    <h3>变式题 ${currentIdx + 1}/${variations.length}</h3>
+                    <div class="question" style="font-size:20px;margin:20px 0;">${question.question}</div>
+                    <div class="quiz-options">
+                `;
+                
+                const labels = ['A', 'B', 'C'];
+                question.options.forEach((opt, idx) => {
+                    html += `
+                        <div class="quiz-option" onclick="checkVariationAnswer(${idx}, ${question.correct})">
+                            ${labels[idx]}. ${opt}
+                        </div>
+                    `;
+                });
+                
+                html += '</div><div id="variationFeedback" style="margin-top:20px;font-weight:bold;"></div>';
+                document.getElementById('modalContent').innerHTML = html;
+            }
+            
+            window.checkVariationAnswer = function(selected, correct) {
+                const feedback = document.getElementById('variationFeedback');
+                const question = variations[currentIdx];
+                
+                if (selected === correct) {
+                    feedback.textContent = '✓ 正确！';
+                    feedback.style.color = '#2ecc71';
+                    correctCount++;
+                } else {
+                    feedback.textContent = `✗ 错误！正确答案：${question.options[correct]}`;
+                    feedback.style.color = '#e74c3c';
+                    hasWrong = true;
+                    saveError(originalQuestion, question.options[selected]);
+                }
+                
+                currentIdx++;
+                setTimeout(showVariationQuestion, 1000);
+            };
+            
+            showVariationQuestion();
+        }
+        
+        function confirmRemoveError(originalId) {
+            if (removeError(originalId)) {
+                document.getElementById('modalContent').innerHTML = `
+                    <div style="text-align:center;padding:40px;">
+                        <div style="font-size:48px;margin-bottom:20px;">🎉</div>
+                        <div style="font-size:24px;margin-bottom:20px;">错题已移除！</div>
+                        <button class="btn btn-primary" onclick="showErrors()">返回错题本</button>
+                    </div>
+                `;
+            }
+        }
+        
+        window.showVariations = showVariations;
+        window.confirmRemoveError = confirmRemoveError;
+        
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'block';
+        }
+        
+        function showFloatingText(x, y, text, color, duration) {
+            floatingTexts.push({
+                x: x,
+                y: y,
+                text: text,
+                color: color,
+                life: duration * 60 || 120,
+                maxLife: duration * 60 || 120,
+                vy: -1.5,
+                update: function() {
+                    this.y += this.vy;
+                    this.life--;
+                },
+                draw: function() {
+                    ctx.globalAlpha = this.life / this.maxLife;
+                    ctx.fillStyle = this.color;
+                    ctx.font = 'bold 36px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(this.text, this.x, this.y);
+                    ctx.globalAlpha = 1;
+                    ctx.textAlign = 'start';
+                }
+            });
+        }
+        
+        function gameLoop() {
+            if (!gameState.playing) return;
+            
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            
+            ctx.fillStyle = '#8BC34A';
+            ctx.fillRect(0, canvasHeight - 50, canvasWidth, 50);
+            
+            if (!gameState.paused) {
+                ctx.fillStyle = '#fff';
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.arc(100 + i * 200 + Math.sin(Date.now() / 2000 + i) * 20, 60 + Math.sin(Date.now() / 3000 + i) * 10, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else {
+                ctx.fillStyle = '#fff';
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.arc(100 + i * 200, 60, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            ctx.fillStyle = '#689F38';
+            ctx.beginPath();
+            ctx.moveTo(0, canvasHeight - 50);
+            ctx.lineTo(50, canvasHeight - 100);
+            ctx.lineTo(150, canvasHeight - 50);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(300, canvasHeight - 50);
+            ctx.lineTo(380, canvasHeight - 120);
+            ctx.lineTo(480, canvasHeight - 50);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(600, canvasHeight - 50);
+            ctx.lineTo(700, canvasHeight - 80);
+            ctx.lineTo(800, canvasHeight - 50);
+            ctx.fill();
+            
+            if (!gameState.paused) {
+                player.update();
+                
+                bullets.forEach(b => b.update());
+                bullets = bullets.filter(b => b.active);
+                
+                enemies.forEach(e => e.update());
+                enemies = enemies.filter(e => e.active);
+                
+                enemyBullets.forEach(b => b.update());
+                enemyBullets = enemyBullets.filter(b => b.active);
+                
+                explosions.forEach(e => e.update());
+                explosions = explosions.filter(e => e.life > 0);
+                
+                floatingTexts.forEach(t => t.update());
+                floatingTexts = floatingTexts.filter(t => t.life > 0);
+                
+                enemySpawnTimer++;
+                
+                const spawnInterval = Math.max(60, 120 - gameState.difficultyMultiplier * 20);
+                if (enemySpawnTimer > spawnInterval && enemies.length < 5) {
+                    const rand = Math.random();
+                    let type = 'red';
+                    if (rand > 0.85) type = 'blue';
+                    if (rand > 0.95) type = 'blue';
+                    
+                    enemies.push(new Enemy(type, canvasWidth + 50));
+                    enemySpawnTimer = 0;
+                }
+                
+                if (!bossSpawned && gameState.questionsCorrect >= 9 && enemies.filter(e => e.type === 'boss').length === 0) {
+                    enemies.push(new Enemy('boss', canvasWidth + 50));
+                    bossSpawned = true;
+                }
+                
+                if (gameState.nextQuestionWaiting) {
+                    gameState.nextQuestionTimer -= 1/60;
+                    if (gameState.nextQuestionTimer <= 0) {
+                        gameState.nextQuestionWaiting = false;
+                        gameState.nextQuestionTimer = 0;
+                        showFloatingText(canvasWidth / 2, canvasHeight / 2, '可以出题了！', '#2ecc71', 2);
+                    }
+                }
+                
+                bullets.forEach(bullet => {
+                    enemies.forEach(enemy => {
+                        if (bullet.x < enemy.x + enemy.width &&
+                            bullet.x + bullet.width > enemy.x &&
+                            bullet.y < enemy.y + enemy.height &&
+                            bullet.y + bullet.height > enemy.y) {
+                            bullet.active = false;
+                            if (gameState.nextQuestionWaiting) {
+                                enemy.hit();
+                            } else {
+                                showQuiz(enemy);
+                            }
+                        }
+                    });
+                });
+                
+                enemyBullets.forEach(bullet => {
+                    if (bullet.x < player.x + player.width &&
+                        bullet.x + bullet.width > player.x &&
+                        bullet.y < player.y + player.height &&
+                        bullet.y + bullet.height > player.y) {
+                        bullet.active = false;
+                        gameState.lives--;
+                        gameState.combo = 0;
+                        updateHearts();
+                        if (gameState.lives <= 0) {
+                            endGame();
+                        }
+                    }
+                });
+                
+                enemies.forEach(enemy => {
+                    if (enemy.x + enemy.width > player.x &&
+                        enemy.x < player.x + player.width &&
+                        enemy.y + enemy.height > player.y &&
+                        enemy.y < player.y + player.height) {
+                        gameState.lives -= enemy.damage;
+                        enemy.active = false;
+                        gameState.combo = 0;
+                        updateHearts();
+                        if (gameState.lives <= 0) {
+                            endGame();
+                        }
+                    }
+                });
+            }
+            
+            player.draw();
+            bullets.forEach(b => b.draw());
+            enemies.forEach(e => e.draw());
+            enemyBullets.forEach(b => b.draw());
+            explosions.forEach(e => e.draw());
+            floatingTexts.forEach(t => t.draw());
+            
+            const timerEl = document.getElementById('nextQuestionTimer');
+            if (gameState.nextQuestionWaiting && gameState.nextQuestionTimer > 0) {
+                timerEl.textContent = `⏳ 下一题: ${Math.ceil(gameState.nextQuestionTimer)}s`;
+                timerEl.style.display = 'block';
+            } else if (!gameState.menu && !gameState.quiz && !gameState.levelComplete && !gameState.gameOver) {
+                timerEl.textContent = '🔫 射击出题';
+                timerEl.style.display = 'block';
+            } else {
+                timerEl.style.display = 'none';
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === 'ArrowUp' || e.key === ' ') {
+                e.preventDefault();
+                player.jump();
+            }
+            
+            if (e.key.toLowerCase() === 'z' && gameState.playing && !gameState.paused) {
+                player.shoot();
+            }
+            
+            if (e.key === 'Escape') {
+                if (gameState.playing && !gameState.quiz) {
+                    backToMenu();
+                }
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        function pressKey(key) {
+            keys[key] = true;
+            if (key === ' ') player.jump();
+            if (key === 'z') player.shoot();
+        }
+        
+        function releaseKey(key) {
+            keys[key] = false;
+        }
+        
+        canvas.addEventListener('click', () => {
+            if (gameState.playing && !gameState.paused) {
+                player.shoot();
+            }
+        });
+        
+        updateHearts();
+    </script>
+</body>
+</html>
